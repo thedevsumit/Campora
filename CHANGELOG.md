@@ -40,3 +40,8 @@
 - Added audience-aware announcement filtering, real attended-event profile queries, club creator membership synchronization, and privacy filtering for direct profiles. Added an audience regression test.
 - First isolated MongoDB GitHub CI run passed all 7 tests; seeded 300 synthetic users and 10 clubs, connected 60 authenticated clients and verified 3 registrations from 20 concurrent requests for a capacity-3 event. Notification-history query benchmark observed 85.36% lower mean latency (9.32 → 1.36 ms). Added separate endpoint-level measurement to avoid conflating query and HTTP timing.
 - Full CI run 51315922529 passed all 9 tests, no skips, and the frontend build. Its 50,000-row authenticated API benchmark measured 11.98 ms → 9.49 ms (20.78% reduction); the 30,000-row direct MongoDB query measured 27.68 ms → 2.72 ms (90.16%). Raw trials, test logs and limitations are linked in docs/VERIFICATION.md.
+
+## Follow-up hardening
+
+- Added a verifier-bound, two-minute single-use Google OAuth exchange, provider discovery, and unit/MongoDB race checks. No JWT appears in a URL; invalid, expired and replayed codes are rejected.
+- Added a deployment-only read-only production verification command for aggregate user/club counts, SMTP authentication, Cloudinary ping and Google configuration status. Actual adoption and successful provider transactions must be verified against the authorized live deployment, never synthetic fixtures.

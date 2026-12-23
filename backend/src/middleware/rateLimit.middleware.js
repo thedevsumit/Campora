@@ -1,4 +1,4 @@
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 
 // Strict limit for OTP operations (3 requests per 15 minutes)
 const otpLimiter = rateLimit({

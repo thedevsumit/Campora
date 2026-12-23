@@ -61,3 +61,15 @@ These are the actual controlled CI results, not production traffic or whole-appl
 The HTTP benchmark hides only the newly introduced recipient/creation-time compound index for the baseline. All other indexes, data, application code, token checks and response shape remain identical. It alternates warm-up and measured runs. The direct-query benchmark compares a collection scan with the compound-index plan. Raw trials are stored in the run's logs and evidence artifact. Measurements fluctuate across machines and runs.
 
 An evidence-backed résumé phrasing is: **Implemented JWT-based four-tier platform RBAC and club-scoped roles; verified 60 concurrent Socket.IO clients with 300 synthetic users and 10 clubs. Added MongoDB compound indexes; notification-history endpoint latency fell 20.8% in a controlled 60-request benchmark.** Keep any actual real-user adoption claim separate and only retain it when production aggregates substantiate it. A blanket historical 30% API reduction is not established by these results.
+
+## Production-only evidence checklist
+
+From a trusted Render shell for the Campora backend (or a trusted terminal with the existing deployment environment), run from the backend directory:
+
+```bash
+node scripts/verify-production.js
+```
+
+This prints only aggregate registered-user, approved-club and distinct registered-club-member counts plus provider connectivity outcomes. It never prints email addresses, user IDs, database URLs, API keys, tokens or secrets and does not write records or send mail. The script disables automatic index creation. SMTP authentication and Cloudinary's authenticated ping demonstrate provider connectivity, not message delivery or asset upload. Google provider configuration is reported separately from an actual consent-and-callback smoke test. Do not run the synthetic integration suite against production, manually add users, or interpret seeded fixtures as adoption.
+
+Google OAuth uses a short-lived one-time exchange code bound to a verifier kept in the initiating browser's session storage. No long-lived JWT is placed in a URL. The backend uses an HttpOnly state cookie, validates the callback, and atomically consumes the exchange code. Existing password accounts are not silently linked by matching email.
