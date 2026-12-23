@@ -37,3 +37,14 @@ CI provisions a separate MongoDB service and runs these suites automatically. Te
 - The current booking lock, rate limits, notification deduplication and Socket.IO presence operate on a single backend process. Multi-replica deployment needs distributed coordination (e.g. MongoDB transactions/constraints, shared rate limiter and Socket.IO adapter). The benchmark measures a database query, not full API latency.
 - Frontend production build checks compilation; interactive browser flows, accessibility, production configuration, data migration, and all possible bugs are not proved by it.
 - Check the Actions run output for actual measurements. Never represent seeded accounts, sockets, or benchmark traffic as real university usage.
+
+## First completed CI evidence (2026-12-23)
+
+[GitHub Actions run 51315514056](https://github.com/thedevsumit/Campora/actions/runs/51315514056) completed successfully: 7/7 tests (no skips), including 300 synthetic accounts, 10 clubs, 60 concurrent MongoDB-authenticated sockets, and exactly 3 successful registrations from 20 competing requests for a capacity-3 event.
+
+The 30,000-document notification query benchmark reported:
+- Full scan: 30,000 documents examined; 9.32 ms mean.
+- Compound index: 20 documents examined; 1.36 ms mean.
+- Observed query latency reduction: 85.36% (20 measured trials per variant).
+
+These are the actual controlled CI results, not production traffic or whole-application latency. A second HTTP-level benchmark toggles only the new notification index and uses the same authenticated API route, retaining the existing indexes. Its output reports 30 requests per condition, raw measurements and the observed improvement. Use the latest CI logs for results rather than assuming a predetermined percentage.
