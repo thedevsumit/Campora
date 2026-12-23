@@ -21,4 +21,6 @@ const clubMessageSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+clubMessageSchema.index({ club: 1, createdAt: -1 });
+
 module.exports = mongoose.model("ClubMessage", clubMessageSchema);

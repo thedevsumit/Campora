@@ -88,7 +88,7 @@ const sendMessage = async (req, res) => {
     const receiverId = req.params.userId;
     const { content } = req.body;
 
-    if (!content || !content.trim()) {
+    if (typeof content !== "string" || !content.trim() || content.length > 4000) {
       return res.status(400).json({ message: "Message is empty" });
     }
 

@@ -42,7 +42,7 @@ const FRONTEND_URL = isProd
 
 const allowedOrigins = isProd ? [FRONTEND_URL] : ["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174"];
 const app = express();
-app.set("trust proxy", 1);
+app.set("trust proxy", isProd ? 1 : false);
 app.use(cookieParser());
 app.use(
   cors({

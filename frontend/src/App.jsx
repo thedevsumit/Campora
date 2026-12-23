@@ -1,30 +1,29 @@
-import { useEffect } from "react";
+import { useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import "./App.css";
 import { userAuthStore } from "./store/useAuthStore";
 import SignUpPage from "./components/SignUp";
 import { ToastContainer } from "react-toastify";
-import { Loader } from "lucide-react";
-import HomePage from "./components/HomePage";
+const HomePage = lazy(() => import("./components/HomePage"));
 import LoginPage from "./components/LoginPage";
 import ForgotPassword from "./components/ForgotPassword";
-import ClubsPage from "./components/ClubPage";
-import ClubDetailsPage from "./components/ClubDetailsPage";
-import ProfilePage from "./components/Profile";
-import UserProfilePage from "./components/UserProfilePage";
-import ChatRequestsPage from "./pages/ChatRequestsPage";
-import ChatInboxPage from "./pages/ChatInboxPage";
-import PrivateChatPage from "./pages/PrivateChatPage";
-import ClubAdminDashboard from "./components/ClubAdminDashboard";
-import ClubGroupChatPage from "./pages/ClubGroupChatPage";
-import EventsPage from "./components/EventsPage";
-import CreateClubPage from "./components/CreateClubPage";
-import AdminDashboard from "./pages/AdminDashboard";
-import AnalyticsDashboard from "./pages/AnalyticsDashboard";
-import ResourceBookingPage from "./pages/ResourceBookingPage";
-import NotificationsPage from "./pages/NotificationsPage";
-import FeedPage from "./pages/FeedPage";
+const ClubsPage = lazy(() => import("./components/ClubPage"));
+const ClubDetailsPage = lazy(() => import("./components/ClubDetailsPage"));
+const ProfilePage = lazy(() => import("./components/Profile"));
+const UserProfilePage = lazy(() => import("./components/UserProfilePage"));
+const ChatRequestsPage = lazy(() => import("./pages/ChatRequestsPage"));
+const ChatInboxPage = lazy(() => import("./pages/ChatInboxPage"));
+const PrivateChatPage = lazy(() => import("./pages/PrivateChatPage"));
+const ClubAdminDashboard = lazy(() => import("./components/ClubAdminDashboard"));
+const ClubGroupChatPage = lazy(() => import("./pages/ClubGroupChatPage"));
+const EventsPage = lazy(() => import("./components/EventsPage"));
+const CreateClubPage = lazy(() => import("./components/CreateClubPage"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const AnalyticsDashboard = lazy(() => import("./pages/AnalyticsDashboard"));
+const ResourceBookingPage = lazy(() => import("./pages/ResourceBookingPage"));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
+const FeedPage = lazy(() => import("./pages/FeedPage"));
 import NotFoundPage from "./components/NotFoundPage";
 
 
@@ -48,6 +47,7 @@ function App() {
     <div className="min-h-screen bg-gray-50 dark:bg-slate-900 text-gray-900 dark:text-gray-100 transition-colors duration-300">
       <BrowserRouter>
         <ToastContainer position="top-right" autoClose={3000} />
+        <Suspense fallback={<div className="min-h-screen grid place-items-center">Loading page…</div>}>
         <Routes>
           <Route
             path="/home"
@@ -149,6 +149,7 @@ function App() {
           />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </div>
   );

@@ -18,7 +18,7 @@ export default function LoginPage() {
   };
 
   const features = [
-    { icon: Users, text: "Join 50+ campus clubs" },
+    { icon: Users, text: "Discover campus clubs" },
     { icon: Calendar, text: "Attend exclusive events" },
     { icon: LayoutGrid, text: "Book resources easily" },
   ];

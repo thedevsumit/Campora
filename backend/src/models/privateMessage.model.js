@@ -33,4 +33,6 @@ const privateMessageSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+privateMessageSchema.index({ chatId: 1, createdAt: -1 });
+
 module.exports = mongoose.model("PrivateMessage", privateMessageSchema);

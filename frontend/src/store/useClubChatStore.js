@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { axiosInstance } from "../lib/axios";
 import { socket } from "../lib/socket";
 import { userAuthStore } from "./useAuthStore";
+import { toast } from "react-toastify";
+const rejoin = () => { const clubId = useClubChatStore.getState().activeClubId; if (clubId) socket.emit("joinClub", clubId); };
 
 export const useClubChatStore = create((set, get) => ({
   activeClubId: null,
@@ -18,7 +20,9 @@ export const useClubChatStore = create((set, get) => ({
 
     socket.emit("joinClub", clubId);
 
-    set({ activeClubId: clubId });
+    set({ activeClubId: clubId, messages: [] });
+    socket.off("connect", rejoin);
+    socket.on("connect", rejoin);
   },
 
   /* ================= FETCH MESSAGES ================= */
@@ -28,9 +32,8 @@ export const useClubChatStore = create((set, get) => ({
     try {
       const res = await axiosInstance.get(`/clubs/${clubId}/messages`);
 
-      set((state) => ({
-        messages: res.data.messages ?? [],
-        loading: false,
+      if (get().activeClubId === clubId) set(state => ({
+        messages: [...new Map([...(res.data.messages ?? []), ...state.messages].map(msg => [msg._id, msg])).values()], loading: false,
       }));
     } catch (err) {
       console.error("❌ fetch club messages error", err);
@@ -47,7 +50,7 @@ export const useClubChatStore = create((set, get) => ({
 
     if (!activeClubId) return;
 
-    const tempId = `temp-${Date.now()}`;
+    const tempId = `temp-${crypto.randomUUID()}`;
 
     // optimistic message
     const tempMessage = {
@@ -67,9 +70,11 @@ export const useClubChatStore = create((set, get) => ({
     }));
 
     try {
-      await axiosInstance.post(`/clubs/${activeClubId}/messages`, { content });
+      const { data } = await axiosInstance.post(`/clubs/${activeClubId}/messages`, { content });
+      if (get().activeClubId === activeClubId) set(state => ({ messages: [...state.messages.filter(m => m._id !== tempId && m._id !== data.message._id), data.message] }));
     } catch (err) {
-      console.error("❌ send club message error", err);
+      if (get().activeClubId === activeClubId) set(state => ({messages: state.messages.filter(m => m._id !== tempId)}));
+      toast.error(err.response?.data?.message || "Message failed to send");
     }
   },
 
@@ -94,19 +99,7 @@ export const useClubChatStore = create((set, get) => ({
           return state;
         }
 
-        // remove optimistic temp message from same sender + content
-        const cleaned = state.messages.filter(
-          (m) =>
-            !(
-              m._id.toString().startsWith("temp-") &&
-              m.sender._id === message.sender._id &&
-              m.content === message.content
-            ),
-        );
-
-        return {
-          messages: [...cleaned, message],
-        };
+        return { messages: [...state.messages, message] };
       });
     });
   },
@@ -118,6 +111,8 @@ export const useClubChatStore = create((set, get) => ({
       socket.emit("leaveClub", clubId);
     }
 
+    socket.off("connect", rejoin);
+    socket.off("receiveClubMessage");
     set({
       activeClubId: null,
       messages: [],

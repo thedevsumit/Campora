@@ -20,9 +20,9 @@ const getClubMessages = async (req, res) => {
 
     const messages = await ClubMessage.find({ club: clubId })
       .populate("sender", "fullName profilePic")
-      .sort({ createdAt: 1 });
+      .sort({ createdAt: -1 }).limit(100);
 
-    res.status(200).json({ messages });
+    res.status(200).json({ messages: messages.reverse() });
   } catch (err) {
     console.error("❌ getClubMessages:", err);
     res.status(500).json({ message: "Failed to fetch club messages" });
@@ -36,7 +36,7 @@ const sendClubMessage = async (req, res) => {
     const userId = req.user._id;
     const { content } = req.body;
 
-    if (!content || !content.trim()) {
+    if (typeof content !== "string" || !content.trim() || content.length > 4000) {
       return res.status(400).json({ message: "Message is empty" });
     }
 

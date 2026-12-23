@@ -28,4 +28,7 @@ const bookingSchema = new mongoose.Schema({
   conflictingBookings: [{ type: mongoose.Schema.Types.ObjectId, ref: "Booking" }],
 }, { timestamps: true });
 
+bookingSchema.index({ resource: 1, status: 1, "slots.date": 1 });
+bookingSchema.index({ bookedBy: 1, createdAt: -1 });
+
 module.exports = mongoose.model("Booking", bookingSchema);

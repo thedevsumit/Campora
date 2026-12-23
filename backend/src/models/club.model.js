@@ -91,4 +91,7 @@ const clubSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+clubSchema.index({ isActive: 1, status: 1, createdAt: -1 });
+clubSchema.index({ "members.user": 1, isActive: 1 });
+
 module.exports = mongoose.model("Club", clubSchema);

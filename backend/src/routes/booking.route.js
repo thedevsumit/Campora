@@ -1,7 +1,7 @@
 const express = require("express");
 const protectRoute = require("../middleware/auth.middleware");
 const { checkPermission, isAdmin } = require("../middleware/rbac.middleware");
-const { checkBookingConflicts } = require("../middleware/bookingConflict.middleware");
+const { checkBookingConflicts, lockResource } = require("../middleware/bookingConflict.middleware");
 const Booking = require("../models/booking.model");
 const Resource = require("../models/resource.model");
 const Notification = require("../models/notification.model");
@@ -26,7 +26,7 @@ const ensureAcceptedChat = async (userA, userB) => {
 const router = express.Router();
 
 // Create booking
-router.post("/", protectRoute, checkPermission("booking:create:own"), checkBookingConflicts, async (req, res) => {
+router.post("/", protectRoute, checkPermission("booking:create:own"), lockResource, checkBookingConflicts, async (req, res) => {
   try {
     const { resource, slots, purpose, setupRequirements, club, event } = req.body;
     const resourceDoc = await Resource.findById(resource);

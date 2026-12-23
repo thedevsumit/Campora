@@ -86,4 +86,8 @@ const eventSchema = new mongoose.Schema({
 
 }, { timestamps: true });
 
+eventSchema.index({ status: 1, isActive: 1, startDate: 1 });
+eventSchema.index({ club: 1, isActive: 1, status: 1, createdAt: -1 });
+eventSchema.index({ "registrations.user": 1, startDate: 1 });
+
 module.exports = mongoose.model("Event", eventSchema);

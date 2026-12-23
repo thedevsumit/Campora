@@ -23,60 +23,20 @@ export const userAuthStore = create((set, get) => ({
       return;
     }
 
-    // Replace only listeners owned by this store.
-    for (const event of ["receiveNotification", "receiveMessage", "newChatRequest", "chatRequestAccepted", "chatRequestRejected"]) socket.off(event);
-
-    socket.connect();
+    // Register global listeners once; page listeners are managed by their own effects.
+    if (get().socketListenersReady) { socket.connect(); return; }
+    set({ socketListenersReady: true });
 
     socket.on("receiveNotification", (notification) => {
-      // Only add notification if the bell dropdown is NOT currently open
       const { isBellOpen, addNotification } = useNotificationStore.getState();
-      if (!isBellOpen) {
-        addNotification(notification);
-        playBellSound();
-      }
+      addNotification(notification);
+      if (!isBellOpen) playBellSound();
     });
 
-    socket.on("receiveMessage", (message) => {
-      // Show DM as notification if bell is not open
-      const { isBellOpen, addNotification } = useNotificationStore.getState();
-      if (!isBellOpen) {
-        const dmNotification = {
-          _id: `dm_${message._id}`,
-          type: "dm_received",
-          title: `New message from ${message.sender?.fullName || "Someone"}`,
-          message: message.content,
-          createdAt: new Date(),
-          isRead: false,
-        };
-        addNotification(dmNotification);
-        playBellSound();
-      }
+    socket.on("connect", () => {
+      useNotificationStore.getState().fetchUnreadCount();
     });
-
-    socket.on("newChatRequest", (notification) => {
-      const { isBellOpen, addNotification } = useNotificationStore.getState();
-      if (!isBellOpen) {
-        addNotification(notification);
-        playBellSound();
-      }
-    });
-
-    socket.on("chatRequestAccepted", (notification) => {
-      const { isBellOpen, addNotification } = useNotificationStore.getState();
-      if (!isBellOpen) {
-        addNotification(notification);
-        playBellSound();
-      }
-    });
-
-    socket.on("chatRequestRejected", (notification) => {
-      const { isBellOpen, addNotification } = useNotificationStore.getState();
-      if (!isBellOpen) {
-        addNotification(notification);
-        playBellSound();
-      }
-    });
+    socket.connect();
 
     console.log("🟢 Socket connected & joined:", authUser._id);
   },
@@ -161,6 +121,7 @@ export const userAuthStore = create((set, get) => ({
       localStorage.removeItem(TOKEN_KEY);
       delete axiosInstance.defaults.headers.common.Authorization;
       get().disconnectSocket();
+      useNotificationStore.setState({ notifications: [], unreadCount: 0, total: 0, currentPage: 1, lastClearedAt: null, isBellOpen: false });
       set({ authUser: null });
       toast.success("Logged out successfully!");
     }
