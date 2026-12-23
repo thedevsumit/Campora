@@ -37,7 +37,8 @@ async function main() {
     return { status: "verified", registeredUsers, approvedActiveClubs, distinctRegisteredClubMembers: members[0]?.count || 0, interpretation: "Registered accounts and approved clubs, not daily/monthly active users." };
   });
   await mongoose.disconnect().catch(() => {});
-  await check("smtp", async () => {
+  await check("email", async () => {
+    if (process.env.MAIL_PROVIDER === "resend") return process.env.RESEND_API_KEY && process.env.MAIL_FROM ? { status: "configured", interpretation: "HTTPS mail API configuration present; consented test delivery still required." } : { status: "not_configured" };
     if (!process.env.MAIL_USER || !process.env.MAIL_PASS) return { status: "not_configured" };
     const port = Number(process.env.SMTP_PORT || 465);
     const transport = nodemailer.createTransport({

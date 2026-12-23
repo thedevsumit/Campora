@@ -1,11 +1,11 @@
 const express = require("express");
-const protectRoute = require("../middleware/auth.middleware");
+const { protectIdentity } = require("../middleware/auth.middleware");
 const Notification = require("../models/notification.model");
 
 const router = express.Router();
 
 // Get user's notifications
-router.get("/", protectRoute, async (req, res) => {
+router.get("/", protectIdentity, async (req, res) => {
   try {
     const { unreadOnly } = req.query;
     const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
@@ -43,7 +43,7 @@ router.get("/", protectRoute, async (req, res) => {
 });
 
 // Get unread count
-router.get("/unread-count", protectRoute, async (req, res) => {
+router.get("/unread-count", protectIdentity, async (req, res) => {
   try {
     const count = await Notification.countDocuments({ recipient: req.user._id, isRead: false });
     return res.status(200).json({ count });
@@ -54,7 +54,7 @@ router.get("/unread-count", protectRoute, async (req, res) => {
 });
 
 // Mark as read
-router.put("/:notifId/read", protectRoute, async (req, res) => {
+router.put("/:notifId/read", protectIdentity, async (req, res) => {
   try {
     const notification = await Notification.findOneAndUpdate(
       { _id: req.params.notifId, recipient: req.user._id },
@@ -70,7 +70,7 @@ router.put("/:notifId/read", protectRoute, async (req, res) => {
 });
 
 // Mark all as read
-router.put("/read-all", protectRoute, async (req, res) => {
+router.put("/read-all", protectIdentity, async (req, res) => {
   try {
     await Notification.updateMany(
       { recipient: req.user._id, isRead: false },
@@ -84,7 +84,7 @@ router.put("/read-all", protectRoute, async (req, res) => {
 });
 
 // Clear all notifications - MUST come before /:notifId route
-router.delete("/clear-all", protectRoute, async (req, res) => {
+router.delete("/clear-all", protectIdentity, async (req, res) => {
   try {
     const result = await Notification.deleteMany({ recipient: req.user._id });
     console.log(`Cleared ${result.deletedCount} notifications for user ${req.user._id}`);
@@ -99,7 +99,7 @@ router.delete("/clear-all", protectRoute, async (req, res) => {
 });
 
 // Delete single notification - MUST come after /clear-all
-router.delete("/:notifId", protectRoute, async (req, res) => {
+router.delete("/:notifId", protectIdentity, async (req, res) => {
   try {
     const notification = await Notification.findOneAndDelete({ _id: req.params.notifId, recipient: req.user._id });
     if (!notification) return res.status(404).json({ message: "Notification not found" });

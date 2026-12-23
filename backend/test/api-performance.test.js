@@ -126,7 +126,7 @@ test("HTTP notification history: old index plan, indexed legacy and optimized ro
     console.log(JSON.stringify({
       benchmark: "HTTP GET notification history (authenticated; same response)",
       dataset: "synthetic", rows, targetRows, requestsPerVariant: trials.baseline.length,
-      method: "Baseline: serial hydrated handler, hide only recipient+createdAt; indexedLegacy: same handler, index enabled; optimized: production parallel lean handler and index enabled. Counterbalanced blocks with warm-up.",
+      method: "Baseline: serial hydrated handler, hide only recipient+createdAt; indexedLegacy: same handler, index enabled; optimized: production identity-only auth, parallel lean handler and index enabled. Counterbalanced blocks with warm-up.",
       baselineMeanMs: stats.baseline.meanMs,
       indexedLegacyMeanMs: stats.indexedLegacy.meanMs,
       optimizedMeanMs: stats.optimized.meanMs,
@@ -163,6 +163,8 @@ test("HTTP notification history: old index plan, indexed legacy and optimized ro
     assert.equal(newest.relatedClub.clubName, "Fixture Club");
     assert.equal(newest.relatedEvent.title, "Fixture Event");
     assert.equal((await http(paths.optimized, "invalid-token")).status, 401);
+    const removedAccountToken = jwt.sign({ userId: new mongoose.Types.ObjectId() }, process.env.JWT_SECRET);
+    assert.equal((await http(paths.optimized, removedAccountToken)).status, 401);
   } finally {
     if (server.listening) await new Promise(resolve => io.close(resolve));
     await mongoose.connection.dropDatabase();
