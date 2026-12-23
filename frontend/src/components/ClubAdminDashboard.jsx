@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useClubAdminStore } from "../store/useClubAdminStore";
 import { getImageUrl } from "../lib/utils";
@@ -12,82 +12,59 @@ import Modal from "./ui/Modal";
 import { axiosInstance } from "../lib/axios";
 import { userAuthStore } from "../store/useAuthStore";
 import { toast } from "react-toastify";
-import { Settings, Users, Calendar, Megaphone, Crown, Shield, Trash2, UserPlus, ArrowRight, Image, X, Upload, Eye, UserCheck, UserX } from "lucide-react";
+import { Settings, Users, Calendar, Megaphone, Crown, Shield, Trash2, UserPlus, Image, X, UserCheck, UserX } from "lucide-react";
 import Loader from "./ui/Loader";
 
 export default function ClubAdminDashboard() {
   const { clubId } = useParams();
   const [searchParams] = useSearchParams();
-  const { adminClub, loading, fetchAdminClub, addMember, removeMember, changeRole, createAnnouncement, fetchAnnouncements, deleteAnnouncement, fetchJoinRequests, acceptJoinRequest, rejectJoinRequest, joinRequests = [] } = useClubAdminStore();
+  const { adminClub, loading, requestedClubId, fetchAdminClub, addMember, removeMember, changeRole, deleteAnnouncement, fetchJoinRequests, acceptJoinRequest, rejectJoinRequest, joinRequests = [] } = useClubAdminStore();
   const { authUser } = userAuthStore();
-  const [clubData, setClubData] = useState(null);
   const [sending, setSending] = useState(false);
   const [activeTab, setActiveTab] = useState(searchParams.get("tab") || "overview");
-  const [isLoading, setIsLoading] = useState(true);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showAnnouncementModal, setShowAnnouncementModal] = useState(false);
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
-  const [selectedMember, setSelectedMember] = useState(null);
   const [selectedRequestForReject, setSelectedRequestForReject] = useState(null);
   const [rejectReason, setRejectReason] = useState("");
-  const clubIdRef = useRef(clubId);
-  useEffect(() => { clubIdRef.current = clubId; }, [clubId]);
 
   const [announcementData, setAnnouncementData] = useState({ title: "", message: "", image: "", audience: "members", duration: 60 });
   const [newMember, setNewMember] = useState({ email: "", role: "member" });
-  const [members, setMembers] = useState([]);
   const [announcementImagePreview, setAnnouncementImagePreview] = useState(null);
   const announcementImageRef = useRef(null);
 
   useEffect(() => {
-    const load = async () => {
-      if (!clubId) return;
-      setIsLoading(true);
-      try {
-        await fetchAdminClub(clubId);
-      } catch {
-        // handled in store
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    load();
+    if (clubId) fetchAdminClub(clubId);
   }, [clubId, fetchAdminClub]);
 
-  useEffect(() => {
-    if (!adminClub) return;
-    try {
-      setClubData({
-        clubName: adminClub.clubName,
-        description: adminClub.description,
-        icon: adminClub.clubIcon,
-        members: adminClub.members?.length || 0,
-        followers: adminClub.followers?.length || 0,
-      });
-      setMembers((adminClub.members || []).map((m) => ({
-        id: m.user?._id,
-        name: m.user?.fullName,
-        email: m.user?.email,
-        role: m.role || "member",
-        department: "N/A",
-        joinedAt: m.joinedAt ? new Date(m.joinedAt).toISOString().split("T")[0] : "",
-      })));
-    } catch (e) {
-    }
-    setIsLoading(false);
-  }, [adminClub]);
+  const clubData = adminClub?._id === clubId ? {
+    clubName: adminClub.clubName,
+    description: adminClub.description,
+    icon: adminClub.clubIcon,
+    members: adminClub.members?.length || 0,
+    followers: adminClub.followers?.length || 0,
+  } : null;
+  const members = (adminClub?.members || []).map((m) => {
+    const joinedDate = m.joinedAt ? new Date(m.joinedAt) : null;
+    return {
+      id: m.user?._id,
+      name: m.user?.fullName,
+      email: m.user?.email,
+      role: m.role || "member",
+      department: "N/A",
+      joinedAt: joinedDate && Number.isFinite(joinedDate.getTime()) ? joinedDate.toISOString().split("T")[0] : "",
+    };
+  });
 
   useEffect(() => {
-    if (activeTab === "requests" && clubIdRef.current) {
-      fetchJoinRequests(clubIdRef.current);
-    }
-  }, [activeTab, fetchJoinRequests]);
+    if (activeTab === "requests" && clubId) fetchJoinRequests(clubId);
+  }, [activeTab, clubId, fetchJoinRequests]);
 
-  const currentUserRole = adminClub?.members?.find((m) => m.user._id?.toString() === authUser?._id?.toString())?.role;
+  const currentUserRole = adminClub?.members?.find((m) => m.user?._id?.toString() === authUser?._id?.toString())?.role;
   const isClubCreator = adminClub?.createdBy?.toString() === authUser?._id?.toString();
   const isModerator = currentUserRole === "moderator";
   const isAdmin = currentUserRole === "admin";
-  const canManageClub = isClubCreator || isAdmin || isModerator;
+
 
   const displayRole = isClubCreator ? "Owner" : (currentUserRole === "admin" ? "Owner" : (currentUserRole === "moderator" ? "Moderator" : (currentUserRole || "Member")));
 
@@ -123,6 +100,7 @@ export default function ClubAdminDashboard() {
       setAnnouncementImagePreview(null);
       toast.success("Announcement published!");
     } catch (error) {
+      toast.error(error?.response?.data?.message || "Failed to publish announcement");
     } finally {
       setSending(false);
     }
@@ -173,7 +151,7 @@ export default function ClubAdminDashboard() {
     { id: "announcements", label: "Announcements", icon: Megaphone },
   ];
 
-  if (isLoading || !clubData) {
+  if (loading || requestedClubId !== clubId) {
     return (
       <>
         <Navbar />
@@ -182,6 +160,18 @@ export default function ClubAdminDashboard() {
           text="Loading club admin dashboard..."
           className="!relative !bg-slate-50 dark:!bg-slate-950 !min-h-[calc(100vh-64px)]"
         />
+      </>
+    );
+  }
+
+  if (!clubData) {
+    return (
+      <>
+        <Navbar />
+        <div role="alert" className="p-8 text-center">
+          <p>Unable to load this club’s dashboard.</p>
+          <Button onClick={() => fetchAdminClub(clubId)}>Try again</Button>
+        </div>
       </>
     );
   }

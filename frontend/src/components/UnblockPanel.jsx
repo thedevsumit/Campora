@@ -2,31 +2,28 @@ import { useState, useEffect } from "react";
 import { axiosInstance } from "../lib/axios";
 import { getImageUrl } from "../lib/utils";
 import Button from "./ui/Button";
-import { ShieldOff, User, X, RefreshCw } from "lucide-react";
+import { ShieldOff, X, RefreshCw } from "lucide-react";
 import { toast } from "react-toastify";
 
-const UnblockPanel = ({ isOpen, onClose }) => {
+const UnblockPanel = ({ isOpen, onClose }) => isOpen ? <BlockedUsersPanel onClose={onClose} /> : null;
+
+const BlockedUsersPanel = ({ onClose }) => {
   const [blockedUsers, setBlockedUsers] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isRemoving, setIsRemoving] = useState(null);
 
   useEffect(() => {
-    if (isOpen) {
-      fetchBlockedUsers();
-    }
-  }, [isOpen]);
-
-  const fetchBlockedUsers = async () => {
-    setIsLoading(true);
-    try {
-      const res = await axiosInstance.get("/chats/blocked");
-      setBlockedUsers(res.data.blockedUsers || []);
-    } catch (err) {
-      toast.error("Failed to load blocked users");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    const controller = new AbortController();
+    axiosInstance.get("/chats/blocked", { signal: controller.signal })
+      .then((res) => setBlockedUsers(res.data.blockedUsers || []))
+      .catch(() => {
+        if (!controller.signal.aborted) toast.error("Failed to load blocked users");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   const unblockUser = async (userId) => {
     setIsRemoving(userId);
@@ -40,8 +37,6 @@ const UnblockPanel = ({ isOpen, onClose }) => {
       setIsRemoving(null);
     }
   };
-
-  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

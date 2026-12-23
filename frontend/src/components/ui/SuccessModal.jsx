@@ -21,7 +21,6 @@ import Button from "./Button";
 const SuccessModal = ({
   isOpen,
   onClose,
-  type = "success",
   title,
   subtitle,
   highlightText = "",

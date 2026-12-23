@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { axiosInstance } from "../lib/axios";
 import { toast } from "react-toastify";
 
-export const useEventStore = create((set, get) => ({
+export const useEventStore = create((set) => ({
   events: [],
   clubEvents: [],
   loading: false,
@@ -20,7 +20,7 @@ export const useEventStore = create((set, get) => ({
         events.filter((e) => e.isRegistered).map((e) => e._id)
       );
       set({ events, registeredEventIds: registeredIds });
-    } catch (err) {
+    } catch {
       toast.error("Failed to load events");
     } finally {
       set({ loading: false });
@@ -34,7 +34,7 @@ export const useEventStore = create((set, get) => ({
       const res = await axiosInstance.get(`/events/${eventId}`);
       set({ currentEvent: res.data.event });
       return res.data.event;
-    } catch (err) {
+    } catch {
       toast.error("Failed to load event details");
     } finally {
       set({ loading: false });
@@ -49,7 +49,7 @@ export const useEventStore = create((set, get) => ({
     try {
       const res = await axiosInstance.get(`/events/club/${clubId}`);
       set({ clubEvents: res.data.events });
-    } catch (err) {
+    } catch {
       toast.error("Failed to load club events");
     } finally {
       set({ loading: false });
@@ -111,7 +111,7 @@ export const useEventStore = create((set, get) => ({
         };
       });
       toast.success("Withdrawn from event");
-    } catch (err) {
+    } catch {
       toast.error("Failed to withdraw");
     }
   },

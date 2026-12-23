@@ -4,7 +4,6 @@ import Navbar from "./Navbar";
 import { getImageUrl } from "../lib/utils";
 import Button from "./ui/Button";
 import Badge from "./ui/Badge";
-import StatCard from "./ui/StatCard";
 import { useClubStore } from "../store/useClubStore";
 import { useEventStore } from "../store/useEventStore";
 import { userAuthStore } from "../store/useAuthStore";
@@ -14,11 +13,8 @@ import {
   Calendar,
   LayoutGrid,
   ArrowRight,
-  TrendingUp,
-  Star,
   ChevronRight,
   Zap,
-  Globe,
   Rocket,
 } from "lucide-react";
 

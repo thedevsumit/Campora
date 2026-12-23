@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { userAuthStore } from "../store/useAuthStore";
 import { getImageUrl } from "../lib/utils";
 import NotificationBell from "./NotificationBell";
-import { Home, Users, Calendar, LayoutGrid, MessageCircle, BarChart3, Shield, Menu, X, LogOut, User, Settings, ChevronDown, Rss, ArrowRight } from "lucide-react";
+import { Home, Users, Calendar, LayoutGrid, MessageCircle, BarChart3, Shield, Menu, X, LogOut, User, Settings, ChevronDown, Rss } from "lucide-react";
 
 export default function Navbar() {
   const { logout, authUser } = userAuthStore();

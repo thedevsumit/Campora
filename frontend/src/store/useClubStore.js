@@ -63,7 +63,7 @@ export const useClubStore = create((set, get) => ({
         }
       });
 
-      const resp = await axiosInstance.post("/clubs", formData, {
+      await axiosInstance.post("/clubs", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
 

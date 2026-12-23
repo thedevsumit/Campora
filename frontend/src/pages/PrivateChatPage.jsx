@@ -14,7 +14,6 @@ import {
   ArrowLeft,
   MessageCircle,
   Circle,
-  Smile,
   Paperclip,
   MoreVertical,
   Phone,
@@ -135,6 +134,10 @@ const MessageBubble = ({ message, isMe, authUser }) => {
 
 export default function PrivateChatPage() {
   const { userId } = useParams();
+  return <PrivateConversation key={userId} userId={userId} />;
+}
+
+function PrivateConversation({ userId }) {
   const navigate = useNavigate();
   const { authUser } = userAuthStore();
   const addNotification = useNotificationStore((state) => state.addNotification);
@@ -154,27 +157,31 @@ export default function PrivateChatPage() {
   const NOTIFICATION_COOLDOWN = 60000; // 1 minute
 
   useEffect(() => {
-    setIsLoading(true);
+    const controller = new AbortController();
+    const { signal } = controller;
     Promise.all([
-      axiosInstance.get(`/users/${userId}/profile`),
-      axiosInstance.post("/users/online-status", { userIds: [userId] }),
-      axiosInstance.get(`/chats/messages/${userId}`)
+      axiosInstance.get(`/users/${userId}/profile`, { signal }),
+      axiosInstance.post("/users/online-status", { userIds: [userId] }, { signal }),
+      axiosInstance.get(`/chats/messages/${userId}`, { signal })
     ])
       .then(([profileRes, statusRes, messagesRes]) => {
+        if (signal.aborted) return;
         setOtherUser(profileRes.data.user || { fullName: "User" });
         const status = statusRes.data.result?.find((r) => r.userId === userId);
         if (status) setIsOnline(status.isOnline);
         setMessages(messagesRes.data.messages || []);
       })
       .catch(() => {
-        setOtherUser({ fullName: "User" });
+        if (!signal.aborted) setOtherUser({ fullName: "User" });
       })
       .finally(() => {
-        setIsLoading(false);
+        if (!signal.aborted) setIsLoading(false);
       });
+    return () => controller.abort();
   }, [userId]);
 
   useEffect(() => {
+    if (!authUser?._id) return;
     socket.emit("join", authUser._id);
 
     const messageHandler = (msg) => {
@@ -184,7 +191,7 @@ export default function PrivateChatPage() {
 
       const senderId = msg.sender._id.toString();
       const isOwnMessage = senderId === authUser._id.toString();
-      if (isOwnMessage) return;
+      if (isOwnMessage || senderId !== userId) return;
 
       // Add message to chat
       setMessages((prev) => [...prev, msg]);
@@ -210,7 +217,8 @@ export default function PrivateChatPage() {
         gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
         oscillator.start(audioCtx.currentTime);
         oscillator.stop(audioCtx.currentTime + 0.3);
-      } catch (e) {
+      } catch {
+        // Browser may block audio before the user interacts with the page.
       }
 
       // Add to notification store
@@ -243,7 +251,7 @@ export default function PrivateChatPage() {
       socket.off("receiveMessage", messageHandler);
       socket.off("userStatus", statusHandler);
     };
-  }, [authUser._id, userId]);
+  }, [authUser?._id, userId, addNotification]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -301,7 +309,7 @@ export default function PrivateChatPage() {
       setMessages((prev) =>
         prev.map((m) => (m._id === tempMessage._id ? res.data.message : m))
       );
-    } catch (err) {
+    } catch {
       toast.error("Failed to send image");
       setMessages((prev) => prev.filter((m) => m._id !== tempMessage._id));
     }
@@ -346,7 +354,7 @@ export default function PrivateChatPage() {
       setMessages((prev) =>
         prev.map((m) => (m._id === tempMessage._id ? res.data.message : m))
       );
-    } catch (err) {
+    } catch {
       setMessages((prev) => prev.filter((m) => m._id !== tempMessage._id));
       setText(content);
     }

@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
-import Modal from "../components/ui/Modal";
-import Input from "../components/ui/Input";
 import { axiosInstance } from "../lib/axios";
 import { getImageUrl } from "../lib/utils";
 import { userAuthStore } from "../store/useAuthStore";
@@ -15,22 +14,13 @@ import {
   Users,
   Clock,
   MapPin,
-  Loader,
   ChevronRight,
   ArrowRight,
   MessageCircle,
-  Edit3,
   Crown,
   Shield,
-  Send,
-  X,
-  Sparkles,
-  TrendingUp,
-  Bell,
-  Star,
   Zap,
   Eye,
-  Heart,
 } from "lucide-react";
 
 const formatDate = (date) => {
@@ -174,8 +164,8 @@ const AnimatedSVG = ({ type }) => {
 
 const EventCard = ({ item, clubStatus, onClubClick }) => {
   const navigate = useNavigate();
-  
-  
+
+
   return (
     <div className="group relative bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 overflow-hidden hover:shadow-2xl hover:shadow-primary-500/10 transition-all duration-500 hover:-translate-y-1">
       {item.image && (
@@ -268,7 +258,7 @@ const EventCard = ({ item, clubStatus, onClubClick }) => {
             View Details
             <ChevronRight className="w-4 h-4 ml-1 group-hover/btn:translate-x-1 transition-transform" />
           </Button>
-         
+
         </div>
       </div>
     </div>
@@ -354,7 +344,6 @@ const AnnouncementCard = ({ item, clubStatus, onClubClick }) => {
 
 const ClubMiniCard = ({
   club,
-  navigate,
   clubStatus,
   onClubClick,
   isSelected,
@@ -405,19 +394,18 @@ export default function FeedPage() {
 
   const selectedClubId = searchParams.get("clubId");
 
-  const fetchFeed = async () => {
-    try {
-      const res = await axiosInstance.get("/feed");
-      setFeed(res.data.feed || []);
-      setMyClubs(res.data.myClubs || []);
-    } catch (err) {
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchFeed();
+    const controller = new AbortController();
+    axiosInstance.get("/feed", { signal: controller.signal })
+      .then((res) => {
+        setFeed(res.data.feed || []);
+        setMyClubs(res.data.myClubs || []);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) toast.error("Failed to load feed");
+      })
+      .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
+    return () => controller.abort();
   }, []);
 
   const handleClubClick = (clubId) => {
@@ -442,10 +430,7 @@ export default function FeedPage() {
   };
 
   const selectedClubStatus = getClubAdminStatus(selectedClubData);
-  const isSelectedClubAdmin =
-    selectedClubStatus.isOwner ||
-    selectedClubStatus.isAdmin ||
-    selectedClubStatus.isModerator;
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-primary-50/30 to-slate-50 dark:from-slate-950 dark:via-primary-950/20 dark:to-slate-950">

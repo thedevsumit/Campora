@@ -23,7 +23,7 @@ export const useResourceStore = create((set, get) => ({
         bookings: bookingsRes.data.bookings || [],
         isLoading: false,
       });
-    } catch (error) {
+    } catch {
       toast.error("Failed to fetch resources");
       set({ isLoading: false });
     }
@@ -46,7 +46,7 @@ export const useResourceStore = create((set, get) => ({
       const { data } = await axiosInstance.get(`/resources/${resourceId}`);
       set({ selectedResource: data.resource, isLoading: false });
       return data.resource;
-    } catch (error) {
+    } catch {
       toast.error("Failed to fetch resource");
       set({ isLoading: false });
     }
@@ -69,7 +69,7 @@ export const useResourceStore = create((set, get) => ({
     try {
       const { data } = await axiosInstance.get("/bookings");
       set({ bookings: data.bookings || [], isLoading: false });
-    } catch (error) {
+    } catch {
       toast.error("Failed to fetch bookings");
       set({ isLoading: false });
     }

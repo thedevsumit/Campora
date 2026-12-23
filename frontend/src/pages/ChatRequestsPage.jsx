@@ -2,9 +2,7 @@ import { useEffect, useState } from "react";
 import { axiosInstance } from "../lib/axios";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
-import Button from "../components/ui/Button";
-import Badge from "../components/ui/Badge";
-import { MessageCircle, UserCheck, X, Sparkles } from "lucide-react";
+import { MessageCircle, UserCheck, X } from "lucide-react";
 
 const ChatRequestsPage = () => {
   const [requests, setRequests] = useState([]);

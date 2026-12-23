@@ -2,22 +2,28 @@ import { create } from "zustand";
 import { axiosInstance } from "../lib/axios";
 import { toast } from "react-toastify";
 
+let adminRequestId = 0;
+
 export const useClubAdminStore = create((set) => ({
   adminClub: null,
   loading: false,
+  requestedClubId: null,
   announcements: [],
   joinRequests: [],
 
   fetchAdminClub: async (clubId) => {
-    set({ loading: true, adminClub: null });
+    const requestId = ++adminRequestId;
+    set({ loading: true, adminClub: null, requestedClubId: clubId });
     try {
       const res = await axiosInstance.get(`/clubs/admin/${clubId}`);
-      set({ adminClub: res.data.club });
+      if (requestId === adminRequestId) set({ adminClub: res.data.club });
     } catch {
-      set({ adminClub: null });
-      toast.error("Not authorized to view this club's dashboard");
+      if (requestId === adminRequestId) {
+        set({ adminClub: null });
+        toast.error("Unable to load this club's dashboard");
+      }
     } finally {
-      set({ loading: false });
+      if (requestId === adminRequestId) set({ loading: false });
     }
   },
 

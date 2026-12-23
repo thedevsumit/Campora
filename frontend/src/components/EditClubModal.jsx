@@ -1,40 +1,31 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { useClubStore } from "../store/useClubStore";
 import { getImageUrl } from "../lib/utils";
 import Button from "./ui/Button";
 import { X, Image, Settings } from "lucide-react";
 
-export default function EditClubModal({
-  show,
+export default function EditClubModal({ show, ...props }) {
+  if (!show || !props.clubData) return null;
+  return <EditClubForm key={props.clubId} {...props} />;
+}
+
+function EditClubForm({
   onClose,
   clubData,
   clubId,
   onUpdated,
 }) {
-  const { updateClub, isUpdatingClub } = useClubStore();
+  const { updateClub } = useClubStore();
 
   const [form, setForm] = useState({
-    clubName: "",
-    description: "",
+    clubName: clubData.clubName || "",
+    description: clubData.description || "",
     clubIcon: null,
   });
   const [iconPreview, setIconPreview] = useState(null);
-  const [currentIcon, setCurrentIcon] = useState("");
+  const [currentIcon, setCurrentIcon] = useState(clubData.clubIcon || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const iconInputRef = useRef(null);
-
-  useEffect(() => {
-    if (!clubData) return;
-    setForm({
-      clubName: clubData.clubName || "",
-      description: clubData.description || "",
-      clubIcon: null,
-    });
-    setCurrentIcon(clubData.clubIcon || "");
-    setIconPreview(null);
-  }, [clubData]);
-
-  if (!show) return null;
 
   const handleChange = (e) => {
     const { name, value } = e.target;

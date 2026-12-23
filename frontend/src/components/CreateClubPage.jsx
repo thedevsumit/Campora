@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useClubStore } from "../store/useClubStore";
 import Navbar from "./Navbar";
@@ -300,7 +300,7 @@ export default function CreateClubPage() {
               <div className="p-8 space-y-6">
                 {/* Club Icon */}
                 <div className="flex items-center gap-6">
-                  
+
                   <div className="relative flex-shrink-0">
                     {/* Drag & Drop Area */}
                     <div
@@ -321,12 +321,12 @@ export default function CreateClubPage() {
                           <span className="text-xs text-slate-400">
                             Drag & drop logo
                           </span>
-                          
+
                         </div>
                       )}
-                      
+
                     </div>
-                    
+
                     {iconPreview && (
                       <button
                         onClick={() => {
@@ -338,7 +338,7 @@ export default function CreateClubPage() {
                         <X className="w-4 h-4" />
                       </button>
                     )}
-                    
+
                     {/* Hidden file input for fallback */}
                     <input
                       type="file"

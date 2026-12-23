@@ -6,7 +6,7 @@ import Input from "./ui/Input";
 import { useResourceStore } from "../store/useResourceStore";
 import {
   Calendar, Clock, MapPin, User, ArrowRight, CheckCircle, Sparkles, AlertCircle,
-  PartyPopper, Loader, XCircle, ExternalLink
+  PartyPopper, XCircle, ExternalLink
 } from "lucide-react";
 import Badge from "./ui/Badge";
 

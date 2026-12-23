@@ -6,7 +6,7 @@ import { getImageUrl } from "../lib/utils";
 import { userAuthStore } from "../store/useAuthStore";
 import Button from "../components/ui/Button";
 import Loader from "../components/ui/Loader";
-import { Send, ArrowLeft, MessageCircle, Sparkles } from "lucide-react";
+import { Send, ArrowLeft, MessageCircle } from "lucide-react";
 
 const formatTime = (d) =>
   new Date(d).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -43,7 +43,7 @@ const ClubGroupChatPage = () => {
     fetchMessages(clubId);
     listenToClubMessages();
     return () => clearClubChat();
-  }, [clubId]);
+  }, [clubId, setActiveClub, fetchMessages, listenToClubMessages, clearClubChat]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });

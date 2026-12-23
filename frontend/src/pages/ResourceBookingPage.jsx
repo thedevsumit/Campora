@@ -9,11 +9,10 @@ import Input from "../components/ui/Input";
 import Modal from "../components/ui/Modal";
 import Loader from "../components/ui/Loader";
 import ResourceCalendar from "../components/ResourceCalendar";
-import { toast } from "react-toastify";
+
 import {
   Search, Plus, MapPin, Clock, Users, Wrench, Car, Microscope,
-  LayoutGrid, Sparkles, ArrowRight, Calendar, CheckCircle, X, Building, Monitor,
-  Projector, Volume2, Wifi, Power, ChevronRight, Filter, BookOpen, Edit3,
+  LayoutGrid, Sparkles, Calendar, CheckCircle, X, Building, Monitor, ChevronRight, Filter, BookOpen,
   Trash2, Star, Crown, Shield, Gem, ExternalLink
 } from "lucide-react";
 
@@ -27,12 +26,7 @@ const resourceTypeIcons = {
   other: Wrench,
 };
 
-const amenityIcons = {
-  wifi: Wifi,
-  projector: Projector,
-  audio: Volume2,
-  power: Power,
-};
+
 
 const whyBookItems = [
   {
@@ -132,7 +126,8 @@ const ResourceBookingPage = () => {
         publisher: "",
         isbn: "",
       });
-    } catch (error) {
+    } catch {
+      // The resource store reports the request error; keep the form open for retry.
     } finally {
       setIsCreating(false);
     }
@@ -566,7 +561,7 @@ const ResourceBookingPage = () => {
                           onClick={async () => {
                             try {
                               await unbookResource(resource._id);
-                            } catch {}
+                            } catch { /* The booking store reports the request error. */ }
                           }}
                         >
                           <X className="w-4 h-4 mr-2" />

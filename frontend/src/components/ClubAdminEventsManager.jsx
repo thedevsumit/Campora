@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
+import { toast } from "react-toastify";
 import { useEventStore } from "../store/useEventStore";
 import { getImageUrl } from "../lib/utils";
 import { axiosInstance } from "../lib/axios";
@@ -6,7 +7,7 @@ import Button from "./ui/Button";
 import Badge from "./ui/Badge";
 import Modal from "./ui/Modal";
 import Input from "./ui/Input";
-import { Calendar, Clock, MapPin, Users, Image, X, Upload, Plus, ChevronRight, Edit3, Trash2, Eye, Shield, CheckCircle } from "lucide-react";
+import { Calendar, Clock, MapPin, Users, Image, X, Plus, Edit3, Trash2, Eye } from "lucide-react";
 import SuccessModal from "./ui/SuccessModal";
 
 const categories = ["Technical", "Cultural", "Sports", "Arts", "Business", "Social", "Other"];
@@ -21,7 +22,7 @@ export default function ClubAdminEventsManager({ clubId, canCreateEvents = true 
   const [loadingParticipants, setLoadingParticipants] = useState(false);
   const eventImageRef = useRef(null);
 
-  const { clubEvents, fetchClubEvents, createEvent, updateEvent, deleteEvent, loading } = useEventStore();
+  const { clubEvents, fetchClubEvents, createEvent, deleteEvent, loading } = useEventStore();
 
   useEffect(() => {
     if (!clubId) return;
@@ -147,11 +148,13 @@ export default function ClubAdminEventsManager({ clubId, canCreateEvents = true 
 
   const handleViewParticipants = async (event) => {
     setSelectedEventForParticipants(event);
+    setParticipants([]);
     setLoadingParticipants(true);
     try {
       const res = await axiosInstance.get(`/events/${event._id}/registrations`);
       setParticipants(res.data.registrations || []);
     } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to load event registrations");
     } finally {
       setLoadingParticipants(false);
     }

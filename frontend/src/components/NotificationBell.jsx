@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNotificationStore } from "../store/useNotificationStore";
-import { Bell, CheckCheck, BellRing, Calendar, CreditCard, X, MessageCircle, Users, CheckCircle2, XCircle, Mail } from "lucide-react";
+import { Bell, CheckCheck, BellRing, Calendar, X, MessageCircle, Users, CheckCircle2, XCircle, Mail } from "lucide-react";
 
 const NotificationBell = () => {
   const [isOpen, setIsOpen] = useState(false);

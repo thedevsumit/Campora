@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Navbar from "../components/Navbar";
 import { getImageUrl } from "../lib/utils";
 import Button from "../components/ui/Button";
@@ -6,50 +6,41 @@ import Badge from "../components/ui/Badge";
 import { axiosInstance } from "../lib/axios";
 import { toast } from "react-toastify";
 import {
-  Shield, Users, CheckCircle2, XCircle, Clock, Sparkles,
-  Calendar, MapPin, ArrowRight, BookOpen, ThumbsUp, ThumbsDown, Loader
+  Shield, Users, CheckCircle2, XCircle, Sparkles,
+  Calendar, MapPin, BookOpen, ThumbsUp, ThumbsDown, Loader
 } from "lucide-react";
 
 const AdminDashboard = () => {
   const [clubs, setClubs] = useState([]);
   const [bookings, setBookings] = useState([]);
-  const [loadingClubs, setLoadingClubs] = useState(false);
-  const [loadingBookings, setLoadingBookings] = useState(false);
+  const [loadingClubs, setLoadingClubs] = useState(true);
+  const [loadingBookings, setLoadingBookings] = useState(true);
   const [processingId, setProcessingId] = useState(null);
   const [activeTab, setActiveTab] = useState("clubs"); // "clubs" | "bookings"
   useEffect(() => {
-    fetchPendingClubs();
-    fetchPendingBookings();
+    const controller = new AbortController();
+    const { signal } = controller;
+    axiosInstance.get("/admin/pending-clubs", { signal })
+      .then((res) => setClubs(res.data))
+      .catch(() => {
+        if (!signal.aborted) toast.error("Failed to load pending clubs");
+      })
+      .finally(() => { if (!signal.aborted) setLoadingClubs(false); });
+    axiosInstance.get("/bookings/pending", { signal })
+      .then((res) => setBookings(res.data.bookings || []))
+      .catch(() => {
+        if (!signal.aborted) toast.error("Failed to load pending bookings");
+      })
+      .finally(() => { if (!signal.aborted) setLoadingBookings(false); });
+    return () => controller.abort();
   }, []);
-
-  const fetchPendingClubs = async () => {
-    try {
-      setLoadingClubs(true);
-      const res = await axiosInstance.get("/admin/pending-clubs");
-      setClubs(res.data);
-    } catch (error) {
-    } finally {
-      setLoadingClubs(false);
-    }
-  };
-
-  const fetchPendingBookings = async () => {
-    try {
-      setLoadingBookings(true);
-      const res = await axiosInstance.get("/bookings/pending");
-      setBookings(res.data.bookings || []);
-    } catch (error) {
-    } finally {
-      setLoadingBookings(false);
-    }
-  };
 
   const approveClub = async (id) => {
     try {
       await axiosInstance.put(`/admin/approve/${id}`);
       setClubs((prev) => prev.filter((club) => club._id !== id));
       toast.success("Club approved!");
-    } catch (error) {
+    } catch {
       toast.error("Failed to approve club");
     }
   };
@@ -59,7 +50,7 @@ const AdminDashboard = () => {
       await axiosInstance.put(`/admin/reject/${id}`);
       setClubs((prev) => prev.filter((club) => club._id !== id));
       toast.success("Club rejected");
-    } catch (error) {
+    } catch {
       toast.error("Failed to reject club");
     }
   };

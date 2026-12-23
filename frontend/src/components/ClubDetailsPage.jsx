@@ -9,7 +9,7 @@ import Button from "./ui/Button";
 import Badge from "./ui/Badge";
 import { toast } from "react-toastify";
 import Loader from "./ui/Loader";
-import { Users, Heart, Calendar, MessageCircle, Crown, LogOut, ArrowRight, Sparkles, Settings, Plus, Megaphone, CalendarPlus, Shield } from "lucide-react";
+import { Users, Heart, MessageCircle, Crown, LogOut, ArrowRight, Sparkles, Settings, Megaphone, CalendarPlus, Shield } from "lucide-react";
 
 const ClubDetailsPage = () => {
   const { clubId } = useParams();
@@ -27,7 +27,7 @@ const ClubDetailsPage = () => {
     pendingJoinRequests,
   } = useClubStore();
 
-  const { changeRole, fetchAdminClub } = useClubAdminStore();
+  const { changeRole } = useClubAdminStore();
 
   useEffect(() => {
     getClubById(clubId);

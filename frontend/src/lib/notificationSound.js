@@ -35,7 +35,7 @@ const playBellSound = () => {
       oscillator.start(startTime);
       oscillator.stop(startTime + 0.3);
     });
-  } catch (err) {
+  } catch {
     // Audio not supported or blocked — silently fail
   }
 };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import Navbar from "./Navbar";
 import { getImageUrl } from "../lib/utils";
 import { useEventStore } from "../store/useEventStore";
@@ -10,9 +10,9 @@ import Modal from "./ui/Modal";
 import Input from "./ui/Input";
 import Loader from "./ui/Loader";
 import {
-  Calendar, Clock, MapPin, Users, Search, ChevronRight,
-  PartyPopper, Sparkles, Ticket, Star, ArrowRight, Globe,
-  Trophy, Zap, Heart, Code, CheckCircle, Loader2, Plus, X, LogOut
+  Calendar, MapPin, Users, Search, ChevronRight,
+  PartyPopper, Sparkles, Ticket, Star, ArrowRight,
+  Trophy, Zap, CheckCircle, Plus, X, LogOut
 } from "lucide-react";
 
 const whyAttendItems = [
@@ -36,15 +36,10 @@ const whyAttendItems = [
   },
 ];
 
-const eventTypes = [
-  { icon: Code, label: "Hackathon", count: 5 },
-  { icon: Users, label: "Workshops", count: 8 },
-  { icon: Globe, label: "Seminars", count: 4 },
-  { icon: Trophy, label: "Competitions", count: 6 },
-];
+
 
 export default function EventsPage() {
-  const { events, loading, fetchAllEvents, registerForEvent, withdrawFromEvent, fetchEventById, registeredEventIds } = useEventStore();
+  const { events, loading, fetchAllEvents, registerForEvent, withdrawFromEvent, registeredEventIds } = useEventStore();
   const { authUser } = userAuthStore();
   const navigate = useNavigate();
   const [filterCategory, setFilterCategory] = useState("all");
@@ -138,7 +133,7 @@ export default function EventsPage() {
     return matchesCategory && matchesSearch;
   });
 
-  
+
 
   const categories = ["all", "Technical", "Cultural", "Sports", "Competition", "Workshop", "Seminar", "Hackathon"];
 

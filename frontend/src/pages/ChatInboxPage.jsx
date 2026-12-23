@@ -6,13 +6,10 @@ import { socket } from "../lib/socket";
 import Navbar from "../components/Navbar";
 import Button from "../components/ui/Button";
 import Modal from "../components/ui/Modal";
-import Input from "../components/ui/Input";
 import Loader from "../components/ui/Loader";
 import {
   MessageCircle,
   Users,
-  Sparkles,
-  ArrowRight,
   UserCheck,
   X,
   Inbox,
@@ -22,7 +19,6 @@ import {
   Heart,
   Zap,
   Search,
-  User,
   Check,
   Loader2,
   Eye,
@@ -89,31 +85,25 @@ const ChatInboxPage = () => {
     };
   }, []);
 
-  const fetchBrowseUsers = async (search = "") => {
-    setBrowseLoading(true);
-    try {
-      const { data } = await axiosInstance.get(`/auth/browse-users${search ? `?search=${encodeURIComponent(search)}` : ""}`);
-      setBrowseUsers(data.users || []);
-    } catch (err) {
-      toast.error("Failed to load users");
-    } finally {
-      setBrowseLoading(false);
-    }
-  };
-
   useEffect(() => {
-    if (showBrowseModal && browseUsers.length === 0) {
-      fetchBrowseUsers();
-    }
-  }, [showBrowseModal]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (showBrowseModal) {
-        fetchBrowseUsers(searchQuery);
+    if (!showBrowseModal) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setBrowseLoading(true);
+      try {
+        const query = searchQuery ? `?search=${encodeURIComponent(searchQuery)}` : "";
+        const { data } = await axiosInstance.get(`/auth/browse-users${query}`, { signal: controller.signal });
+        if (!controller.signal.aborted) setBrowseUsers(data.users || []);
+      } catch {
+        if (!controller.signal.aborted) toast.error("Failed to load users");
+      } finally {
+        if (!controller.signal.aborted) setBrowseLoading(false);
       }
     }, 400);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [searchQuery, showBrowseModal]);
 
   const sendChatRequest = async (receiverId) => {

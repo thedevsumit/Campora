@@ -222,7 +222,7 @@ const Loader = ({
     "skeleton-card": renderCardSkeleton,
   };
 
-  const SelectedLoader = variants[variant] || renderSpinner;
+  const renderSelectedLoader = variants[variant] || renderSpinner;
 
   if (fullPage && variant !== "page") {
     return (
@@ -232,7 +232,7 @@ const Loader = ({
         }`}
       >
         <div className="flex flex-col items-center gap-4">
-          <SelectedLoader />
+          {renderSelectedLoader()}
           {text && (
             <p className="text-gray-600 dark:text-gray-400 font-medium">{text}</p>
           )}
@@ -241,7 +241,7 @@ const Loader = ({
     );
   }
 
-  return <SelectedLoader />;
+  return renderSelectedLoader();
 };
 
 // Specialized Full Page Loader

@@ -115,7 +115,7 @@ export const userAuthStore = create((set, get) => ({
   logout: async () => {
     try {
       await axiosInstance.post("/auth/logout");
-    } catch (error) {
+    } catch {
       // Ignore logout errors
     } finally {
       localStorage.removeItem(TOKEN_KEY);

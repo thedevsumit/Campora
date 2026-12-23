@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { ArrowRight, Users, Star, Calendar, Zap } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Users, Star, Zap } from "lucide-react";
 import { getImageUrl } from "../lib/utils";
 
 const ClubCard = ({ club, onClick }) => {

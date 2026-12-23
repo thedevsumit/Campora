@@ -12,7 +12,7 @@ export const useChatRequestStore = create((set) => ({
     try {
       const res = await axiosInstance.get("/chat/requests");
       set({ requests: res.data.requests });
-    } catch (err) {
+    } catch {
       toast.error("Failed to load chat requests");
     } finally {
       set({ isLoading: false });
@@ -43,4 +43,3 @@ export const useChatRequestStore = create((set) => ({
     }
   },
 }));
-    

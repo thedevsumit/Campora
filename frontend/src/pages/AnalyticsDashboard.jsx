@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import Navbar from "../components/Navbar";
 import { useAnalyticsStore } from "../store/useAnalyticsStore";
-import StatCard from "../components/ui/StatCard";
 import Button from "../components/ui/Button";
 import Loader from "../components/ui/Loader";
 import {
@@ -30,6 +29,19 @@ ChartJS.register(
   CategoryScale, LinearScale, PointElement, LineElement, BarElement,
   ArcElement, Title, Tooltip, Legend, DoughnutController, LineController, BarController
 );
+
+const Card = ({ children, className = "" }) => (
+  <div className={`bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl shadow-2xl ${className}`}>
+    {children}
+  </div>
+);
+
+const ChartCard = ({ children, className = "" }) => (
+  <div className={`bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl shadow-2xl hover:shadow-primary-500/10 transition-all duration-500 ${className}`}>
+    {children}
+  </div>
+);
+
 
 const AnalyticsDashboard = () => {
   const {
@@ -168,18 +180,6 @@ const AnalyticsDashboard = () => {
       hoverOffset: 10,
     }],
   };
-
-  const Card = ({ children, className = "" }) => (
-    <div className={`bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl shadow-2xl ${className}`}>
-      {children}
-    </div>
-  );
-
-  const ChartCard = ({ children, className = "" }) => (
-    <div className={`bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl shadow-2xl hover:shadow-primary-500/10 transition-all duration-500 ${className}`}>
-      {children}
-    </div>
-  );
 
   if (isLoading || !dashboard) {
     return (

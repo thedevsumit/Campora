@@ -6,7 +6,7 @@ import { axiosInstance } from "../lib/axios";
 import { toast } from "react-toastify";
 import Button from "../components/ui/Button";
 import Loader from "../components/ui/Loader";
-import { Bell, Check, Trash2, CheckCheck, BellRing, Calendar, CreditCard, MessageCircle, Users, CheckCircle2, XCircle, Mail, ThumbsUp, ThumbsDown } from "lucide-react";
+import { Bell, Check, Trash2, CheckCheck, BellRing, Calendar, MessageCircle, Users, CheckCircle2, XCircle, Mail, ThumbsUp, ThumbsDown } from "lucide-react";
 
 const NotificationsPage = () => {
   const { notifications, unreadCount, isLoading, fetchNotifications, markAsRead, markAllAsRead, deleteNotification, clearAll } = useNotificationStore();

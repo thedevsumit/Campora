@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Mail, Lock, ArrowRight, ArrowLeft, Loader } from "lucide-react";
 import { toast } from "react-toastify";
@@ -32,7 +32,7 @@ export default function ForgotPassword() {
       } else {
         toast.error(data.message || "Failed to send OTP");
       }
-    } catch (err) {
+    } catch {
       toast.error("Something went wrong. Please try again.");
     } finally {
       setIsLoading(false);
@@ -74,7 +74,7 @@ export default function ForgotPassword() {
       } else {
         toast.error(data.message || "Failed to reset password");
       }
-    } catch (err) {
+    } catch {
       toast.error("Something went wrong. Please try again.");
     } finally {
       setIsLoading(false);

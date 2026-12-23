@@ -1,8 +1,7 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { useChatRequestStore } from "../store/useChatRequestStore";
 import { getImageUrl } from "../lib/utils";
 import { useNavigate } from "react-router-dom";
-import Button from "./ui/Button";
 import { MessageCircle, UserCheck, X } from "lucide-react";
 
 const ChatRequestsPanel = () => {

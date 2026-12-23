@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import EditProfileModal from "../components/EditProfile";
 import UnblockPanel from "../components/UnblockPanel";
@@ -20,10 +20,8 @@ import {
   Star,
   Globe,
   Edit3,
-  Plus,
   Award,
   TrendingUp,
-  Clock,
   ShieldOff,
 } from "lucide-react";
 
@@ -48,7 +46,7 @@ const whyJoinItems = [
   },
 ];
 
-const ClubSection = ({ title, clubs, color, icon: Icon, colorClass, onClubClick }) => {
+const ClubSection = ({ title, clubs, color, icon: Icon, onClubClick }) => {
   const colorMap = {
     primary: "from-primary-500 to-primary-600",
     secondary: "from-secondary-500 to-secondary-600",
@@ -177,7 +175,6 @@ const ProfilePage = () => {
   const {
     joinedClubs,
     followedClubs,
-    isFetchingProfileClubs,
     attendedEvents,
     getJoinedClubs,
     getFollowedClubs,
@@ -191,12 +188,12 @@ const ProfilePage = () => {
     getFollowedClubs();
     getAttendedEvents();
     getCreatedClubs();
-  }, []);
+  }, [getAttendedEvents, getCreatedClubs, getFollowedClubs, getJoinedClubs]);
 
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [showUnblockPanel, setShowUnblockPanel] = useState(false);
 
-  const totalClubs = (joinedClubs?.length || 0) + (followedClubs?.length || 0);
+
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">

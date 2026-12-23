@@ -31,7 +31,7 @@ export const useNotificationStore = create((set, get) => ({
         currentPage: data.page || 1,
         isLoading: false
       });
-    } catch (error) {
+    } catch {
       toast.error("Failed to fetch notifications");
       set({ isLoading: false });
     }
@@ -41,7 +41,7 @@ export const useNotificationStore = create((set, get) => ({
     try {
       const { data } = await axiosInstance.get("/notifications/unread-count");
       set({ unreadCount: data.count || 0 });
-    } catch (error) {
+    } catch {
       // Silently fail - don't spam console on every poll
     }
   },
@@ -55,7 +55,7 @@ export const useNotificationStore = create((set, get) => ({
         ),
         unreadCount: Math.max(0, state.unreadCount - 1)
       }));
-    } catch (error) {
+    } catch {
       toast.error("Failed to mark as read");
     }
   },
@@ -68,7 +68,7 @@ export const useNotificationStore = create((set, get) => ({
         unreadCount: 0
       }));
       toast.success("All notifications marked as read");
-    } catch (error) {
+    } catch {
       toast.error("Failed to mark all as read");
     }
   },
@@ -85,7 +85,7 @@ export const useNotificationStore = create((set, get) => ({
             : state.unreadCount
         };
       });
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete notification");
     }
   },

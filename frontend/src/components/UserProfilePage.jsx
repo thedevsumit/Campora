@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import Navbar from "./Navbar";
 import { getImageUrl } from "../lib/utils";
@@ -16,14 +16,108 @@ import {
   ArrowRight,
   Send,
   X,
-  Trophy,
-  Star,
 } from "lucide-react";
+
+const ClubSection = ({ title, clubs, color, icon: Icon }) => {
+  const navigate = useNavigate();
+  const colorMap = {
+    primary: "from-primary-500 to-primary-600",
+    secondary: "from-secondary-500 to-secondary-600",
+    amber: "from-amber-500 to-amber-600",
+  };
+
+  return (
+    <div className="group relative bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-2xl transition-all duration-500 overflow-hidden">
+      <div
+        className={`absolute inset-0 bg-gradient-to-br ${
+          color === "primary"
+            ? "from-primary-50/80 to-transparent"
+            : color === "secondary"
+              ? "from-secondary-50/80 to-transparent"
+              : "from-amber-50/80 to-transparent"
+        } opacity-0 group-hover:opacity-100 transition-opacity duration-500`}
+      />
+
+      <div
+        className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${colorMap[color]} transform scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-left`}
+      />
+
+      <div className="relative">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
+            <div
+              className={`w-10 h-10 rounded-xl bg-gradient-to-br ${colorMap[color]} flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300`}
+            >
+              <Icon className="w-5 h-5 text-white" />
+            </div>
+            {title}
+          </h2>
+          <Badge variant={color === "primary" ? "primary" : "secondary"}>
+            {clubs.length}
+          </Badge>
+        </div>
+
+        {clubs.length === 0 ? (
+          <div className="text-center py-10">
+            <p className="text-slate-500">None yet</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            {clubs.map((club) => (
+              <div
+                key={club._id}
+                onClick={() => navigate(`/clubs/${club._id}`)}
+                className="group/card relative flex items-center gap-4 p-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer overflow-hidden"
+              >
+                <div
+                  className={`absolute inset-0 bg-gradient-to-br ${
+                    color === "primary"
+                      ? "from-primary-50/50 to-transparent"
+                      : color === "secondary"
+                        ? "from-secondary-50/50 to-transparent"
+                        : "from-amber-50/50 to-transparent"
+                  } opacity-0 group-hover/card:opacity-100 transition-opacity duration-300`}
+                />
+
+                <div
+                  className={`relative w-14 h-14 rounded-xl overflow-hidden bg-gradient-to-br ${colorMap[color]} flex-shrink-0 shadow-lg group-hover/card:scale-105 transition-transform`}
+                >
+                  {club.clubIcon ? (
+                    <img
+                      src={getImageUrl(club.clubIcon)}
+                      className="w-full h-full object-cover"
+                      alt={club.clubName}
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-white text-xl font-bold">
+                      {club.clubName?.[0]}
+                    </div>
+                  )}
+                </div>
+
+                <div className="relative flex-1 min-w-0">
+                  <h3 className="font-semibold text-slate-900 dark:text-white truncate group-hover/card:text-primary-600 dark:group-hover/card:text-primary-400 transition-colors">
+                    {club.clubName}
+                  </h3>
+                  <p className="text-sm text-slate-500 line-clamp-1">
+                    {club.description}
+                  </p>
+                </div>
+
+                <ArrowRight className="w-5 h-5 text-slate-300 group-hover/card:text-primary-500 group-hover/card:translate-x-1 transition-all flex-shrink-0" />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
 
 const UserProfilePage = () => {
   const { authUser } = userAuthStore();
   const { userId } = useParams();
-  const navigate = useNavigate();
+
   const [user, setUser] = useState(null);
   const [showPopup, setShowPopup] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -43,7 +137,7 @@ const UserProfilePage = () => {
       await axiosInstance.post(`/chat/request/${user._id}`);
       setShowPopup(false);
       alert("Chat request sent!");
-    } catch (err) {
+    } catch {
       alert("Failed to send request");
     } finally {
       setSending(false);
@@ -64,100 +158,6 @@ const UserProfilePage = () => {
     );
   }
 
-  const ClubSection = ({ title, clubs, color, icon: Icon }) => {
-    const colorMap = {
-      primary: "from-primary-500 to-primary-600",
-      secondary: "from-secondary-500 to-secondary-600",
-      amber: "from-amber-500 to-amber-600",
-    };
-
-    return (
-      <div className="group relative bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-2xl transition-all duration-500 overflow-hidden">
-        <div
-          className={`absolute inset-0 bg-gradient-to-br ${
-            color === "primary"
-              ? "from-primary-50/80 to-transparent"
-              : color === "secondary"
-                ? "from-secondary-50/80 to-transparent"
-                : "from-amber-50/80 to-transparent"
-          } opacity-0 group-hover:opacity-100 transition-opacity duration-500`}
-        />
-
-        <div
-          className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${colorMap[color]} transform scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-left`}
-        />
-
-        <div className="relative">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-3">
-              <div
-                className={`w-10 h-10 rounded-xl bg-gradient-to-br ${colorMap[color]} flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300`}
-              >
-                <Icon className="w-5 h-5 text-white" />
-              </div>
-              {title}
-            </h2>
-            <Badge variant={color === "primary" ? "primary" : "secondary"}>
-              {clubs.length}
-            </Badge>
-          </div>
-
-          {clubs.length === 0 ? (
-            <div className="text-center py-10">
-              <p className="text-slate-500">None yet</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {clubs.map((club) => (
-                <div
-                  key={club._id}
-                  onClick={() => navigate(`/clubs/${club._id}`)}
-                  className="group/card relative flex items-center gap-4 p-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer overflow-hidden"
-                >
-                  <div
-                    className={`absolute inset-0 bg-gradient-to-br ${
-                      color === "primary"
-                        ? "from-primary-50/50 to-transparent"
-                        : color === "secondary"
-                          ? "from-secondary-50/50 to-transparent"
-                          : "from-amber-50/50 to-transparent"
-                    } opacity-0 group-hover/card:opacity-100 transition-opacity duration-300`}
-                  />
-
-                  <div
-                    className={`relative w-14 h-14 rounded-xl overflow-hidden bg-gradient-to-br ${colorMap[color]} flex-shrink-0 shadow-lg group-hover/card:scale-105 transition-transform`}
-                  >
-                    {club.clubIcon ? (
-                      <img
-                        src={getImageUrl(club.clubIcon)}
-                        className="w-full h-full object-cover"
-                        alt={club.clubName}
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-white text-xl font-bold">
-                        {club.clubName?.[0]}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="relative flex-1 min-w-0">
-                    <h3 className="font-semibold text-slate-900 dark:text-white truncate group-hover/card:text-primary-600 dark:group-hover/card:text-primary-400 transition-colors">
-                      {club.clubName}
-                    </h3>
-                    <p className="text-sm text-slate-500 line-clamp-1">
-                      {club.description}
-                    </p>
-                  </div>
-
-                  <ArrowRight className="w-5 h-5 text-slate-300 group-hover/card:text-primary-500 group-hover/card:translate-x-1 transition-all flex-shrink-0" />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
 
   return (
     <>
