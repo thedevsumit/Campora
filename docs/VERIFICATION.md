@@ -77,3 +77,18 @@ Google OAuth uses a short-lived one-time exchange code bound to a verifier kept 
 ### Render Free email limitation
 
 Render Free blocks outbound SMTP ports 25, 465 and 587 ([official documentation](https://render.com/docs/free)). Password recovery supports an optional HTTPS email transport, configured using `MAIL_PROVIDER=resend`, `RESEND_API_KEY` and `MAIL_FROM` (must be a verified sender). Existing SMTP remains available on hosts that permit it. An operator must configure the real provider and perform a consented test email; mocked tests prove request structure, error handling and compatibility, not delivery. Never commit mail credentials.
+
+## Follow-up verification (2026-12-23)
+
+[CI run 51319246906](https://github.com/thedevsumit/Campora/actions/runs/51319246906) passed all 14 backend tests and all 5 frontend tests, with no failures/skips. ESLint and the production frontend build both passed. Both production dependency audits returned zero findings; the follow-up commit range also passed a secret scan.
+
+The expanded benchmark keeps identical HTTP responses across three variants and measures 60 requests each in counterbalanced order on the same 50,000-record synthetic dataset:
+
+| Measurement | Baseline | Optimized | Improvement |
+|---|---:|---:|---:|
+| Run 51317428940 mean HTTP latency | 7.38 ms | 5.62 ms | 23.80% |
+| Run 51319246906 mean HTTP latency | 11.56 ms | 9.78 ms | 15.40% |
+| Run 51319246906 p95 HTTP latency | 15.35 ms | 11.54 ms | 24.84% |
+| Run 51319246906 notification-history query mean (30,000 records) | 15.68 ms | 1.93 ms | 87.72% |
+
+The run-specific differences demonstrate that a blanket 30% API-wide reduction is not supported; report the observed range and tested endpoint, not only the most favorable result. Both live provider credentials and actual account adoption must be assessed independently from synthetic CI. The Render Free service does not support a shell or SMTP ports, so provider verification requires an authorized deployed smoke test or the read-only production diagnostics command.
