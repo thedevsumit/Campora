@@ -12,15 +12,30 @@ router.get("/", protectRoute, async (req, res) => {
     const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 20));
     const filter = { recipient: req.user._id };
     if (unreadOnly === "true") filter.isRead = false;
-    const notifications = await Notification.find(filter)
-      .populate("sender", "fullName profilePic")
-      .populate("relatedClub", "clubName")
-      .populate("relatedEvent", "title")
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(parseInt(limit));
-    const total = await Notification.countDocuments(filter);
-    return res.status(200).json({ notifications, total, page: parseInt(page), pages: Math.ceil(total / limit) });
+    // The history page and its exact count are independent. Run both in
+    // parallel rather than paying for a second serial database round trip.
+    // Lean keeps read-only results as plain objects, avoiding hydration costs.
+    const [notifications, total] = await Promise.all([
+      Notification.find(filter)
+        .populate("sender", "fullName profilePic")
+        .populate("relatedClub", "clubName")
+        .populate("relatedEvent", "title")
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean()
+        .exec(),
+      Notification.countDocuments(filter).exec(),
+    ]);
+    // Preserve schema default values for old rows written before a field
+    // existed. The hydrated implementation supplied these defaults as well.
+    for (const notification of notifications) {
+      Notification.applyDefaults(notification);
+      if (notification.sender && notification.sender.profilePic === undefined) {
+        notification.sender.profilePic = "";
+      }
+    }
+    return res.status(200).json({ notifications, total, page, pages: Math.ceil(total / limit) });
   } catch (error) {
     console.error("getNotifications error:", error);
     return res.status(500).json({ message: "Server error" });
