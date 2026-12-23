@@ -23,6 +23,7 @@ export const userAuthStore = create((set, get) => ({
   isLoggingIn: false,
   isUpdatingProfile: false,
   isCheckingAuth: true,
+  pendingGoogleLink: null,
 
   /* ================= SOCKET HELPERS ================= */
   connectSocket: () => {
@@ -67,6 +68,13 @@ export const userAuthStore = create((set, get) => ({
         if (callback) {
           try {
             if (callback.error) throw new Error("Invalid OAuth callback");
+            if (callback.link) {
+              localStorage.removeItem(TOKEN_KEY);
+              delete axiosInstance.defaults.headers.common.Authorization;
+              get().disconnectSocket();
+              set({ authUser: null, pendingGoogleLink: { code: callback.code, verifier: callback.verifier } });
+              return;
+            }
             const { data } = await axiosInstance.post("/auth/google/exchange", callback);
             if (!data.token || !data._id) throw new Error("Invalid OAuth response");
             get().disconnectSocket();
@@ -97,6 +105,26 @@ export const userAuthStore = create((set, get) => ({
       }
     })().finally(() => { authCheckPromise = null; });
     return authCheckPromise;
+  },
+
+  cancelGoogleLink: () => set({ pendingGoogleLink: null }),
+
+  linkGoogleAccount: async (password) => {
+    const pending = get().pendingGoogleLink;
+    if (!pending || get().isLoggingIn || !password) return;
+    set({ isLoggingIn: true });
+    try {
+      const { data } = await axiosInstance.post("/auth/google/exchange", { ...pending, password });
+      if (!data.token || !data._id) throw new Error("Invalid OAuth response");
+      get().disconnectSocket();
+      set({ authUser: storeSession(data) });
+      get().connectSocket();
+      toast.success("Google account linked. Signed in successfully!");
+    } catch {
+      toast.error("Unable to link Google. Start Google sign-in again and confirm your Campora password.");
+    } finally {
+      set({ isLoggingIn: false, pendingGoogleLink: null });
+    }
   },
 
   loginAuth: async (data) => {

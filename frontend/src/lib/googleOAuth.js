@@ -40,5 +40,5 @@ export function consumeGoogleCallback(browser = window) {
   browser.sessionStorage.removeItem(VERIFIER_KEY);
   const code = params.get("oauth_code");
   if (legacyError || params.has("oauth_error") || !verifier || !code) return { error: true };
-  return { code, verifier };
+  return { code, verifier, ...(params.get("oauth_link") === "1" ? { link: true } : {}) };
 }

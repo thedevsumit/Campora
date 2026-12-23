@@ -92,3 +92,9 @@ The expanded benchmark keeps identical HTTP responses across three variants and 
 | Run 51319246906 notification-history query mean (30,000 records) | 15.68 ms | 1.93 ms | 87.72% |
 
 The run-specific differences demonstrate that a blanket 30% API-wide reduction is not supported; report the observed range and tested endpoint, not only the most favorable result. Both live provider credentials and actual account adoption must be assessed independently from synthetic CI. The Render Free service does not support a shell or SMTP ports, so provider verification requires an authorized deployed smoke test or the read-only production diagnostics command.
+
+### Secure linking of existing accounts
+
+On a verified Google callback, Campora first locates accounts by Google's stable subject. If an existing password-based account has the verified matching email but no Google subject, Campora displays a one-time account-link confirmation screen. The existing password must be verified before an atomic account update and JWT issuance. The linking code expires in five minutes, is tied to the initiating browser's verifier, and is consumed on the first valid exchange attempt (including a wrong password). A conflicting linked Google subject is rejected rather than replaced. No additional account is created by linking. Subsequent Google sign-in uses the bound subject; password sign-in continues to work.
+
+For deployment set `GOOGLE_CALLBACK_URL_PRODUCTION` to the full backend callback URL and register exactly that URI with Google's OAuth client. The frontend has a separate origin. The callback is not a frontend SPA route.

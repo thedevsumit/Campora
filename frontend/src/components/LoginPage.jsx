@@ -8,7 +8,7 @@ import { Mail, Lock, ArrowRight, Users, Calendar, LayoutGrid, Sparkles } from 'l
 
 export default function LoginPage() {
   const [formData, setFormData] = useState({ email: '', password: '' });
-  const { loginAuth, isLoggingIn } = userAuthStore();
+  const { loginAuth, isLoggingIn, pendingGoogleLink, linkGoogleAccount, cancelGoogleLink } = userAuthStore();
 
   const handleSubmit = () => {
     loginAuth(formData);
@@ -34,10 +34,36 @@ export default function LoginPage() {
           </Link>
 
           <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white mb-2">
-            Welcome Back
+            {pendingGoogleLink ? "Link your Google account" : "Welcome Back"}
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 mb-10">Sign in to continue to your campus community</p>
+          <p className="text-slate-500 dark:text-slate-400 mb-10">{pendingGoogleLink ? "Google verified your email. Confirm your existing Campora password to link the accounts securely." : "Sign in to continue to your campus community"}</p>
 
+          {pendingGoogleLink ? (
+            <form className="space-y-6" onSubmit={async (event) => {
+              event.preventDefault();
+              await linkGoogleAccount(formData.password);
+              setFormData({ email: "", password: "" });
+            }}>
+              <Input
+                label="Existing Campora password"
+                aria-label="Existing Campora password"
+                type="password"
+                autoComplete="current-password"
+                icon={Lock}
+                value={formData.password}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                placeholder="Enter your Campora password"
+                required
+              />
+              <Button type="submit" isLoading={isLoggingIn} className="w-full" size="xl">
+                Link Google and sign in
+              </Button>
+              <Button type="button" variant="outline" disabled={isLoggingIn} onClick={() => {
+                cancelGoogleLink();
+                setFormData({ email: "", password: "" });
+              }} className="w-full">Cancel</Button>
+            </form>
+          ) : (
           <div className="space-y-6">
             <Input
               label="Email Address"
@@ -91,6 +117,7 @@ export default function LoginPage() {
               </Link>
             </div>
           </div>
+          )}
         </div>
       </div>
 

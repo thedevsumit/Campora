@@ -51,3 +51,10 @@
 - Added a minimal identity-only authorization path for notification routes, preserving JWT validation and the database check for an existing account; benchmark now checks deleted-account rejection.
 - Supported optional HTTPS email delivery because Render Free blocks SMTP ports. Added mocked transport success/failure tests while retaining SMTP support for permitted hosts.
 - Follow-up CI run 51319246906 passed 14 backend and 5 frontend tests, zero skips/failures, lint and production build. Secret scan and both production dependency audits remained clean. The balanced API benchmark measured a 15.40% mean reduction in the final run (23.80% in the previous run); the direct query reduction was 87.72%. The observed variation is explicitly documented.
+
+## Production Google account linking
+
+- Switch Passport to Google's current OpenID Connect UserInfo and token endpoints and request the OpenID identity scope.
+- Require a verified Google identity plus the existing Campora password before linking a legacy account. The pending link uses a short-lived browser-verifier-bound, single-use exchange; the atomic update preserves the existing user ID and rejects conflicting Google subjects or changed credentials.
+- Add a password-confirmation screen for linking, eliminate callback secrets from the URL, prevent replay, and keep the original password sign-in method available.
+- Add regression coverage for wrong passwords, unverified email, conflicting identities, duplicate subject, repeated exchange, single-use consumption, and HTTP session issuance. Live completion is separate from CI fixture coverage.

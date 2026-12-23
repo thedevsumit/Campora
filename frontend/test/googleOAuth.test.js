@@ -75,3 +75,12 @@ test("unrelated hashes remain intact", () => {
   assert.equal(consumeGoogleCallback(browser), null);
   assert.equal(browser.location.href, "https://campora.example/home#events");
 });
+
+test("link callback retains in-memory intent while removing code and verifier from storage", () => {
+  const browser = fakeBrowser("https://campora.example/login#oauth_code=abc&oauth_link=1");
+  browser.sessionStorage.setItem("campora_google_verifier", "verifier");
+  assert.deepEqual(consumeGoogleCallback(browser), { code: "abc", verifier: "verifier", link: true });
+  assert.equal(browser.location.href, "https://campora.example/login");
+  assert.equal(browser.sessionStorage.getItem("campora_google_verifier"), null);
+  assert.equal(consumeGoogleCallback(browser), null);
+});
