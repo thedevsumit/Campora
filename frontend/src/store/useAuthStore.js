@@ -4,8 +4,18 @@ import { toast } from "react-toastify";
 import { socket } from "../lib/socket";
 import { useNotificationStore } from "./useNotificationStore";
 import playBellSound from "../lib/notificationSound";
+import { consumeGoogleCallback } from "../lib/googleOAuth";
 
 const TOKEN_KEY = "campora_token";
+let authCheckPromise = null;
+
+function storeSession({ token, ...userData }) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+    axiosInstance.defaults.headers.common.Authorization = `Bearer ${token}`;
+  }
+  return userData;
+}
 
 export const userAuthStore = create((set, get) => ({
   authUser: null,
@@ -46,40 +56,54 @@ export const userAuthStore = create((set, get) => ({
   },
 
   /* ================= AUTH ================= */
-  checkAuth: async () => {
+  checkAuth: () => {
+    // React StrictMode may mount twice; share the same in-flight check so
+    // the OAuth exchange consumes the callback code exactly once.
+    if (authCheckPromise) return authCheckPromise;
     set({ isCheckingAuth: true });
-    try {
-      // Set Authorization header from localStorage as default for all requests
-      const storedToken = localStorage.getItem(TOKEN_KEY);
-      if (storedToken) {
-        axiosInstance.defaults.headers.common.Authorization = `Bearer ${storedToken}`;
+    authCheckPromise = (async () => {
+      try {
+        const callback = consumeGoogleCallback();
+        if (callback) {
+          try {
+            if (callback.error) throw new Error("Invalid OAuth callback");
+            const { data } = await axiosInstance.post("/auth/google/exchange", callback);
+            if (!data.token || !data._id) throw new Error("Invalid OAuth response");
+            get().disconnectSocket();
+            set({ authUser: storeSession(data) });
+            get().connectSocket();
+            toast.success("Signed in with Google!");
+            return;
+          } catch {
+            toast.error("Google sign-in could not be completed. Please try again.");
+          }
+        }
+        const storedToken = localStorage.getItem(TOKEN_KEY);
+        if (storedToken) {
+          axiosInstance.defaults.headers.common.Authorization = `Bearer ${storedToken}`;
+        }
+        const resp = await axiosInstance.get("/auth/check");
+        set({ authUser: resp.data });
+        get().connectSocket();
+      } catch (error) {
+        if (error.response?.status === 401) {
+          localStorage.removeItem(TOKEN_KEY);
+          delete axiosInstance.defaults.headers.common.Authorization;
+          get().disconnectSocket();
+          set({ authUser: null });
+        }
+      } finally {
+        set({ isCheckingAuth: false });
       }
-
-      const resp = await axiosInstance.get("/auth/check");
-      set({ authUser: resp.data });
-      get().connectSocket();
-    } catch (error) {
-      if (error.response?.status === 401) {
-        localStorage.removeItem(TOKEN_KEY);
-        delete axiosInstance.defaults.headers.common.Authorization;
-        get().disconnectSocket();
-        set({ authUser: null });
-      }
-    } finally {
-      set({ isCheckingAuth: false });
-    }
+    })().finally(() => { authCheckPromise = null; });
+    return authCheckPromise;
   },
 
   loginAuth: async (data) => {
     set({ isLoggingIn: true });
     try {
       const resp = await axiosInstance.post("/auth/login", data);
-      const { token, ...userData } = resp.data;
-      if (token) {
-        localStorage.setItem(TOKEN_KEY, token);
-        axiosInstance.defaults.headers.common.Authorization = `Bearer ${token}`;
-      }
-      set({ authUser: userData });
+      set({ authUser: storeSession(resp.data) });
       toast.success("Logged in successfully!");
       get().connectSocket();
     } catch (error) {
@@ -94,12 +118,7 @@ export const userAuthStore = create((set, get) => ({
     set({ isSigningUp: true });
     try {
       const resp = await axiosInstance.post("/auth/signup", data);
-      const { token, ...userData } = resp.data;
-      if (token) {
-        localStorage.setItem(TOKEN_KEY, token);
-        axiosInstance.defaults.headers.common.Authorization = `Bearer ${token}`;
-      }
-      set({ authUser: userData });
+      set({ authUser: storeSession(resp.data) });
       toast.success("Account created successfully!");
       get().connectSocket();
       return true;
