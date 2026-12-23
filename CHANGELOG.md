@@ -1,0 +1,39 @@
+# Campora engineering changelog
+
+## 2026-12-23 — hardening and reproducible verification
+
+### Authentication and server startup
+- Load environment variables before services, wait for MongoDB before accepting traffic, expose a readiness endpoint, separate development and production commands.
+- Reject expired, forged, missing and URL query JWTs with HTTP 401. Use consistent cookie flags; rate-limit login and reset.
+- Repair mail sender and reset handler; generate codes cryptographically, hash them, scope to reset purpose, expire and consume once.
+- Hash OAuth-only account passwords, verify Google identity and state, disable unconfigured OAuth, remove URL-token handoff. Real Google integration remains to be verified.
+
+### Access control and integrity
+- Reject unknown platform roles; distinguish club administrators and moderators; protect owner role and membership; restrict event management and registrations; remove publicly writable internal notifications.
+- Fix chat-room role matching so authorization must match the same member document; restrict reactions and replies to the correct room; revoke club socket room access when removed.
+- Enforce event capacity and duplicate registration checks atomically, avoid exposing attendee contact records in general event listings, restrict booking completion and state transitions.
+- Validate and serialize booking conflict checks per resource in a single server process; use bounded date ranges and half-open overlap rules.
+- Limit message lengths and recent club history; use safe upload names and clean up uploaded files.
+
+### Client and performance
+- Repair club chat optimistic delivery, rejected-message cleanup and room rejoin on reconnect; avoid duplicate notification listeners and clear notification state on logout.
+- Lazy-load routes; reduce initial JavaScript transfer by splitting dashboards and other pages.
+- Add compound database indexes for high-use reads. Remove two unused starter SVG assets and unused dependencies.
+
+### Tests and documentation
+- Add HTTP, permission, booking, and 60-WebSocket regression tests.
+- Add MongoDB-backed synthetic campus tests and repeatable index benchmark; add CI workflow and evidence artifact.
+- Add environment templates and a verification matrix without inventing production user counts or historical performance results.
+
+### Local verification
+- Clean dependency installation, backend tests, and frontend production compilation executed.
+- Five local regression tests passed, including 60 WebSocket connections with 59 targeted notifications and zero observed unauthorized deliveries (mocked identity lookup).
+- Database-dependent tests could not run locally because the sandbox cannot start MongoDB; the CI workflow supplies a real isolated service.
+- No production database was accessed, no user records were exported, and no live performance or real-adoption metrics were fabricated.
+- Existing lint issues and untested live integrations must be addressed before claiming a fully validated production release.
+
+### Dependency audit
+- Updated Express, Mongoose, Cloudinary, Multer, Nodemailer, Socket.IO, Axios, React Router, Tailwind and transitive packages; moved Nodemon to development dependencies.
+- Removed unused init/npx packages. Regenerated both lockfiles.
+- Before updates, npm audit reported 24 backend and 18 frontend production dependency findings. After updates, `npm audit --omit=dev` reported **0** findings for each package tree.
+- Backend regression tests and frontend build passed again after dependency updates. Initial route bundle is approximately 452 kB minified (140 kB gzip), versus 957 kB (256 kB gzip) before route splitting/dependency changes. These are build sizes rather than measured end-user load times.
