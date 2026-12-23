@@ -23,6 +23,10 @@ const chatRoomRouter = require("./routes/chatRoom.route");
 
 const http = require("http");
 const { Server } = require("socket.io");
+const jwt = require("jsonwebtoken");
+const User = require("./models/user.model");
+const isClubMember = require("./lib/isClubMember");
+const protectRoute = require("./middleware/auth.middleware");
 const adminRouter = require("./routes/admin.route");
 const clubManageRoutes = require("./routes/club.manage.routes");
 const { scheduleMidnightRender } = require("./lib/scheduler");
@@ -54,7 +58,7 @@ app.use(express.json());
 
 initializePassport(passport);
 app.use(passport.initialize());
-app.post("/api/users/online-status", (req, res) => {
+app.post("/api/users/online-status", protectRoute, (req, res) => {
   const { userIds } = req.body;
   if (!Array.isArray(userIds))
     return res.status(400).json({ message: "userIds array required" });
@@ -101,19 +105,36 @@ const io = new Server(server, {
 // Track online users: Map<userId, Set<socketId>>
 const onlineUsers = new Map();
 
-io.on("connection", (socket) => {
-  socket.on("join", (userId) => {
-    socket.join(userId);
-    if (!onlineUsers.has(userId)) {
-      onlineUsers.set(userId, new Set());
-    }
-    onlineUsers.get(userId).add(socket.id);
-    io.emit("userStatus", { userId, status: "online" });
-  });
+io.use(async (socket, next) => {
+  try {
+    const entry = (socket.handshake.headers.cookie || "")
+      .split(";").map(value => value.trim()).find(value => value.startsWith("token="));
+    const token = entry ? decodeURIComponent(entry.slice(6)) : socket.handshake.auth?.token;
+    if (!token || !process.env.JWT_SECRET) return next(new Error("Unauthorized"));
+    const { userId } = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(userId).select("_id");
+    if (!user) return next(new Error("Unauthorized"));
+    socket.data.userId = user._id.toString();
+    next();
+  } catch {
+    next(new Error("Unauthorized"));
+  }
+});
 
-  socket.on("joinClub", (clubId) => { socket.join("club_" + clubId); });
+io.on("connection", (socket) => {
+  const userId = socket.data.userId;
+  socket.join(userId);
+  socket.join("notifications_" + userId);
+  if (!onlineUsers.has(userId)) onlineUsers.set(userId, new Set());
+  onlineUsers.get(userId).add(socket.id);
+  io.emit("userStatus", { userId, status: "online" });
+
+  socket.on("joinClub", async (clubId) => {
+    try {
+      if (await isClubMember(clubId, userId)) socket.join("club_" + clubId);
+    } catch {}
+  });
   socket.on("leaveClub", (clubId) => { socket.leave("club_" + clubId); });
-  socket.on("joinNotifications", (userId) => { socket.join("notifications_" + userId); });
 
   socket.on("disconnect", () => {
     for (const [userId, sockets] of onlineUsers.entries()) {

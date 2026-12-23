@@ -99,6 +99,10 @@ const sendMessage = async (req, res) => {
       });
     }
 
+    if (await isBlocked(senderId, receiverId)) {
+      return res.status(403).json({ message: "Chat is blocked" });
+    }
+
     const chatId = getChatId(senderId, receiverId);
 
     // ✅ CREATE MESSAGE
