@@ -4,9 +4,8 @@
 
 ### A platform to discover, manage, and grow college clubs and events.
 
-[![Status](https://img.shields.io/badge/status-active-success.svg)]()
-[![License](https://img.shields.io/badge/license-ISC-blue.svg)]()
-[![Node](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=node.js\&logoColor=white)]()
+[![CI](https://github.com/thedevsumit/Campora/actions/workflows/ci.yml/badge.svg)](https://github.com/thedevsumit/Campora/actions/workflows/ci.yml)
+[![Node](https://img.shields.io/badge/node-%E2%89%A522-339933?logo=node.js\&logoColor=white)]()
 [![React](https://img.shields.io/badge/react-19-61DAFB?logo=react\&logoColor=black)]()
 [![MongoDB](https://img.shields.io/badge/mongodb-Mongoose-47A248?logo=mongodb\&logoColor=white)]()
 [![Express](https://img.shields.io/badge/express-000000?logo=express\&logoColor=white)]()
@@ -74,7 +73,6 @@ Powered by Socket.io:
 
 * Block and unblock users
 * Manage pending clubs
-* Review flagged content and reports
 * Separate super administrator and club administrator roles
 
 ### Notifications
@@ -94,10 +92,9 @@ Powered by Socket.io:
 ### Authentication
 
 * Email and password authentication
-* OTP-based email verification
 * Forgot-password workflow
-* Google OAuth 2.0 authentication
-* Secure HTTP-only cookie-based JWT sessions
+* Optional Google OAuth 2.0 backend integration (provider verification required)
+* JWT sessions via HTTP-only cookies with a bearer fallback for cross-site deployments
 
 ---
 
@@ -217,7 +214,7 @@ Follow the steps below to run Campora locally.
 
 Ensure the following tools and services are available:
 
-* Node.js v18 or later; v20 recommended
+* Node.js 22.12 or newer
 * npm
 * MongoDB Atlas account or local MongoDB instance
 * Cloudinary account for media uploads
@@ -236,21 +233,21 @@ Install backend dependencies:
 
 ```bash
 cd backend
-npm install
+npm ci
 ```
 
 Install frontend dependencies:
 
 ```bash
 cd ../frontend
-npm install
+npm ci
 ```
 
 ### 3. Configure Environment Variables
 
 Create `.env` files in both the `backend/` and `frontend/` directories.
 
-Refer to the [Environment Variables](#environment-variables) section below.
+Copy the tracked `.env.example` files and fill in your own settings. Refer to the [Environment Variables](#environment-variables) section below.
 
 ### 4. Start the Development Servers
 
@@ -258,7 +255,7 @@ Run the backend in the first terminal:
 
 ```bash
 cd backend
-npm start
+npm run dev
 ```
 
 Run the frontend in a second terminal:
@@ -307,15 +304,15 @@ CLOUDINARY_API_SECRET=your_api_secret
 
 ```env
 VITE_API_URL=http://localhost:5000/api
-VITE_APP_URL=http://localhost:5173
-VITE_MODE=development
-VITE_GOOGLE_CLIENT_ID=your_google_client_id
-VITE_GOOGLE_REDIRECT_URI=http://localhost:5000/api/auth/google/callback
 ```
 
 > **Security Notice:** Never commit `.env` files or production credentials to version control. Ensure environment files are included in `.gitignore`.
 
 ---
+
+## Verification & performance
+
+See [the reproducible test and benchmark guide](docs/VERIFICATION.md) for the test commands, permission matrix, synthetic 300-user/10-club fixture, 60-client socket regression, and MongoDB query benchmark. CI logs and artifacts contain the actual results; synthetic load is not a claim of real usage.
 
 ## Available Scripts
 
@@ -323,7 +320,9 @@ VITE_GOOGLE_REDIRECT_URI=http://localhost:5000/api/auth/google/callback
 
 | Command     | Description                   |
 | ----------- | ----------------------------- |
-| `npm start` | Start the server with Nodemon |
+| `npm start` | Start the production server |
+| `npm run dev` | Start with Nodemon |
+| `npm test` | Run backend regression tests |
 
 ### Frontend
 

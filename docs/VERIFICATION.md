@@ -1,0 +1,39 @@
+# Verification and evidence
+
+## Run locally
+
+Use Node.js 22.12+ and npm. Configure copied environment examples locally; do not commit credentials.
+
+```bash
+cd backend && npm ci && npm test
+cd ../frontend && npm ci && npm run build
+```
+
+The default backend suite exercises a real Express HTTP server and real Socket.IO WebSocket connections with a mocked identity lookup. It checks JWT rejection, cross-origin mutation protection, unauthorized notification creation, four-level permission behavior, booking overlap rules, and 60 simultaneously connected clients with targeted notification delivery. The result is not a live-user or production capacity measurement.
+
+For the database-backed suites, start a disposable local MongoDB 7 instance (never point tests at a production instance):
+
+```bash
+cd backend
+MONGO_TEST_URI=mongodb://127.0.0.1:27017 npm test
+```
+
+CI provisions a separate MongoDB service and runs these suites automatically. Test databases use unique names and are dropped after testing. All fixtures use synthetic identities and contain no student data.
+
+## Résumé evidence matrix
+
+| Capability | Evidence |
+| --- | --- |
+| MVC-based MERN application | Backend controllers, routes, models, middleware; React + Zustand frontend |
+| Four platform authorization levels | Super admin, admin, organizer, participant; independently scoped club admin, moderator, member |
+| 50+ concurrent socket connections | Regression test opens 60 concurrent authenticated WebSockets; integration suite repeats with MongoDB |
+| 300 users across 10 clubs | Integration test seeds **synthetic** fixtures at this size. This proves test coverage at that scale, not actual adoption. Real-user counts require authorized production aggregates. |
+| MongoDB indexing | Schema compound indexes for notification history, events, clubs, bookings, and message history; benchmark runs 20 paired comparisons on 30,000 synthetic documents and reports execution statistics and raw timings |
+| 30% average API response time reduction | Not established by a query-only synthetic benchmark. A historical before/after end-to-end API trace is required to make this claim. Report actual measured results and conditions instead. |
+
+## Boundaries
+
+- SMTP and Cloudinary operations require configured providers; live delivery and uploads are not covered by the synthetic suite. Google OAuth routes require real Google credentials and registered callback; production OAuth must be verified with a real sign-in before advertising it. Email verification is not enforced for signup; password recovery uses a purpose-specific, expiring, single-use reset code.
+- The current booking lock, rate limits, notification deduplication and Socket.IO presence operate on a single backend process. Multi-replica deployment needs distributed coordination (e.g. MongoDB transactions/constraints, shared rate limiter and Socket.IO adapter). The benchmark measures a database query, not full API latency.
+- Frontend production build checks compilation; interactive browser flows, accessibility, production configuration, data migration, and all possible bugs are not proved by it.
+- Check the Actions run output for actual measurements. Never represent seeded accounts, sockets, or benchmark traffic as real university usage.
