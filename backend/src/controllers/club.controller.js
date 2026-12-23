@@ -267,6 +267,7 @@ const acceptJoinRequest = async (req, res) => {
       actionLabel: "Open Club",
     });
 
+    await User.updateOne({ _id: request.user }, { $addToSet: { joinedClubs: club._id } });
     res.json({ message: "Request accepted" });
   } catch (err) {
     console.error("acceptJoinRequest:", err);
@@ -319,7 +320,7 @@ const rejectJoinRequest = async (req, res) => {
 };
 
 const getUserByEmail = async (req, res) => {
-  const user = await User.findOne({ email: req.params.email });
+  const user = await User.findOne({ email: req.params.email }).select("fullName email profilePic");
 
   if (!user) return res.status(404).json({ message: "User not found" });
 
@@ -370,6 +371,9 @@ const leaveClub = async (req, res) => {
     const { clubId } = req.params;
     const userId = req.user._id;
 
+    const club = await Club.findById(clubId);
+    if (!club) return res.status(404).json({ message: "Club not found" });
+    if (club.createdBy.toString() === userId.toString()) return res.status(403).json({ message: "The owner cannot leave their club" });
     await Club.findByIdAndUpdate(clubId, {
       $pull: { members: { user: userId } },
     });
@@ -378,6 +382,7 @@ const leaveClub = async (req, res) => {
       $pull: { joinedClubs: clubId },
     });
 
+    req.app.get("io")?.in(userId.toString()).socketsLeave("club_" + clubId);
     return res.json({ message: "Left club successfully" });
   } catch (err) {
     console.error("leaveClub error:", err);
@@ -492,7 +497,9 @@ const addMember = async (req, res) => {
     if (!user) return res.status(404).json({ message: "User not found" });
 
     // Default role is moderator when adding directly
-    const memberRole = role || "moderator";
+    const memberRole = role || "member";
+    if (!["member", "moderator", "admin"].includes(memberRole)) return res.status(400).json({ message: "Invalid role" });
+    if (req.clubRole !== "admin" && memberRole !== "member") return res.status(403).json({ message: "Only admins may assign elevated roles" });
 
     // ✅ atomic add (no duplicates possible)
     const updatedClub = await Club.findOneAndUpdate(
@@ -503,7 +510,7 @@ const addMember = async (req, res) => {
       {
         $push: { members: { user: user._id, role: memberRole, joinedAt: new Date() } },
       },
-      { new: true }
+      { new: true, runValidators: true }
     );
 
     // ❗ If null → already member
@@ -533,12 +540,16 @@ const removeMember = async (req, res) => {
       return res.status(400).json({ message: "Cannot remove the club owner" });
     }
 
+    const target = req.club.members.find(m => m.user.toString() === memberId);
+    if (!target) return res.status(404).json({ message: "Member not found" });
+    if (req.clubRole !== "admin" && target.role !== "member") return res.status(403).json({ message: "Only admins can remove elevated members" });
     req.club.members = req.club.members.filter(
       (m) => m.user.toString() !== memberId
     );
 
     await req.club.save();
-
+    await User.updateOne({ _id: memberId }, { $pull: { joinedClubs: req.club._id } });
+    req.app.get("io")?.in(memberId).socketsLeave("club_" + req.club._id);
     res.json({ message: "Member removed" });
   } catch (err) {
     console.error("removeMember:", err);
@@ -550,6 +561,7 @@ const changeMemberRole = async (req, res) => {
   try {
     const { memberId } = req.params;
     const { role } = req.body;
+    if (req.clubRole !== "admin" || req.club.createdBy.toString() === memberId) return res.status(403).json({ message: "Cannot change this role" });
 
     if (!["moderator", "member", "admin"].includes(role)) {
       return res.status(400).json({ message: "Invalid role" });

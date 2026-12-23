@@ -69,7 +69,7 @@ router.put("/:roomId", protectRoute, async (req, res) => {
   try {
     const { name, description, avatar, allowMemberInvite, requireApproval } = req.body;
     const room = await ChatRoom.findOneAndUpdate(
-      { _id: req.params.roomId, "members.user": req.user._id, "members.role": "admin" },
+      { _id: req.params.roomId, members: { $elemMatch: { user: req.user._id, role: "admin" } } },
       { name, description, avatar, allowMemberInvite, requireApproval },
       { new: true }
     ).populate("members.user", "fullName profilePic");
@@ -85,7 +85,7 @@ router.put("/:roomId", protectRoute, async (req, res) => {
 router.delete("/:roomId", protectRoute, async (req, res) => {
   try {
     const room = await ChatRoom.findOneAndUpdate(
-      { _id: req.params.roomId, "members.user": req.user._id, "members.role": "admin" },
+      { _id: req.params.roomId, members: { $elemMatch: { user: req.user._id, role: "admin" } } },
       { isArchived: true },
       { new: true }
     );
@@ -103,6 +103,8 @@ router.post("/:roomId/members", protectRoute, async (req, res) => {
     const { userId } = req.body;
     const room = await ChatRoom.findOne({ _id: req.params.roomId, "members.user": req.user._id });
     if (!room) return res.status(404).json({ message: "Chat room not found" });
+    const actor = room.members.find(m => m.user.toString() === req.user._id.toString());
+    if (actor.role !== "admin" && !room.allowMemberInvite) return res.status(403).json({ message: "Invitations not allowed" });
     const existingMember = room.members.find(m => m.user.toString() === userId);
     if (existingMember) return res.status(400).json({ message: "User already a member" });
     room.members.push({ user: userId, role: "member" });
@@ -119,7 +121,7 @@ router.post("/:roomId/members", protectRoute, async (req, res) => {
 router.delete("/:roomId/members/:userId", protectRoute, async (req, res) => {
   try {
     const room = await ChatRoom.findOneAndUpdate(
-      { _id: req.params.roomId, "members.user": req.user._id, "members.role": { $in: ["admin", "moderator"] } },
+      { _id: req.params.roomId, members: { $elemMatch: { user: req.user._id, role: "admin" } } },
       { $pull: { members: { user: req.params.userId } } },
       { new: true }
     ).populate("members.user", "fullName profilePic");
@@ -135,7 +137,7 @@ router.delete("/:roomId/members/:userId", protectRoute, async (req, res) => {
 router.put("/:roomId/members/:userId/role", protectRoute, async (req, res) => {
   try {
     const { role } = req.body;
-    const room = await ChatRoom.findOne({ _id: req.params.roomId, "members.user": req.user._id, "members.role": "admin" });
+    const room = await ChatRoom.findOne({ _id: req.params.roomId, members: { $elemMatch: { user: req.user._id, role: "admin" } } });
     if (!room) return res.status(404).json({ message: "Chat room not found or not authorized" });
     const member = room.members.find(m => m.user.toString() === req.params.userId);
     if (!member) return res.status(404).json({ message: "Member not found" });
@@ -152,7 +154,8 @@ router.put("/:roomId/members/:userId/role", protectRoute, async (req, res) => {
 // Get messages (paginated)
 router.get("/:roomId/messages", protectRoute, async (req, res) => {
   try {
-    const { page = 1, limit = 50 } = req.query;
+    const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
+    const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 50));
     const room = await ChatRoom.findOne({ _id: req.params.roomId, "members.user": req.user._id });
     if (!room) return res.status(404).json({ message: "Chat room not found" });
     const messages = await ChatMessage.find({ room: req.params.roomId, isDeleted: false })
@@ -173,8 +176,10 @@ router.get("/:roomId/messages", protectRoute, async (req, res) => {
 router.post("/:roomId/messages", protectRoute, async (req, res) => {
   try {
     const { content, messageType, fileUrl, fileName, replyTo } = req.body;
+    if (typeof content !== "string" || !content.trim() || content.length > 4000) return res.status(400).json({ message: "Invalid message" });
     const room = await ChatRoom.findOne({ _id: req.params.roomId, "members.user": req.user._id });
     if (!room) return res.status(404).json({ message: "Chat room not found" });
+    if (replyTo && !await ChatMessage.exists({ _id: replyTo, room: room._id, isDeleted: false })) return res.status(400).json({ message: "Invalid reply" });
     const message = await ChatMessage.create({
       room: req.params.roomId,
       sender: req.user._id,
@@ -189,7 +194,7 @@ router.post("/:roomId/messages", protectRoute, async (req, res) => {
     await room.save();
     const io = req.app.get("io");
     if (io) {
-      io.to(req.params.roomId).emit("receiveMessage", populated);
+      for (const member of room.members) if (member.user.toString() !== req.user._id.toString()) io.to(member.user.toString()).emit("receiveRoomMessage", populated);
     }
     return res.status(201).json({ message: populated });
   } catch (error) {
@@ -203,7 +208,7 @@ router.put("/:roomId/messages/:msgId", protectRoute, async (req, res) => {
   try {
     const { content } = req.body;
     const message = await ChatMessage.findOneAndUpdate(
-      { _id: req.params.msgId, sender: req.user._id },
+      { _id: req.params.msgId, room: req.params.roomId, sender: req.user._id, isDeleted: false },
       { content, isEdited: true, editedAt: new Date() },
       { new: true }
     ).populate("sender", "fullName profilePic");
@@ -219,7 +224,7 @@ router.put("/:roomId/messages/:msgId", protectRoute, async (req, res) => {
 router.delete("/:roomId/messages/:msgId", protectRoute, async (req, res) => {
   try {
     const message = await ChatMessage.findOneAndUpdate(
-      { _id: req.params.msgId, sender: req.user._id },
+      { _id: req.params.msgId, room: req.params.roomId, sender: req.user._id, isDeleted: false },
       { isDeleted: true, deletedAt: new Date() },
       { new: true }
     );
@@ -235,7 +240,9 @@ router.delete("/:roomId/messages/:msgId", protectRoute, async (req, res) => {
 router.post("/:roomId/messages/:msgId/reactions", protectRoute, async (req, res) => {
   try {
     const { emoji } = req.body;
-    const message = await ChatMessage.findById(req.params.msgId);
+    if (typeof emoji !== "string" || emoji.length > 20 || !emoji.trim()) return res.status(400).json({ message: "Invalid reaction" });
+    if (!await ChatRoom.exists({ _id: req.params.roomId, "members.user": req.user._id, isArchived: false })) return res.status(403).json({ message: "Not a room member" });
+    const message = await ChatMessage.findOne({ _id: req.params.msgId, room: req.params.roomId, isDeleted: false });
     if (!message) return res.status(404).json({ message: "Message not found" });
     const existingReaction = message.reactions.find(r => r.user.toString() === req.user._id.toString());
     if (existingReaction) {

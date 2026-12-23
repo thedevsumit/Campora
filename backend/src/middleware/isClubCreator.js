@@ -18,11 +18,12 @@ const isClubCreator = async (req, res, next) => {
     );
     const isAdminOrModerator = member && ["admin", "moderator"].includes(member.role);
 
-    if (!isCreator && !isAdminOrModerator) {
+    if (req.user.role !== "superAdmin" && !isCreator && !isAdminOrModerator) {
       return res.status(403).json({ message: "Only club admin or moderator can access" });
     }
 
-    req.club = club; // useful later
+    req.club = club;
+    req.clubRole = req.user.role === "superAdmin" || isCreator ? "admin" : member.role; // useful later
     next();
   } catch (err) {
     console.error("isClubCreator error:", err);

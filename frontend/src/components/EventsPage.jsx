@@ -550,7 +550,7 @@ export default function EventsPage() {
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredEvents.map((event, idx) => {
-              const registered = event.registrations?.length || 0;
+              const registered = event.registeredCount ?? event.registrations?.length ?? 0;
               const percent = (registered / event.maxParticipants) * 100 || 0;
               const isFull = registered >= event.maxParticipants;
 

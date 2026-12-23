@@ -1,12 +1,6 @@
-// utils/isClubMember.js
 const Club = require("../models/club.model");
-
-const isClubMember = async (clubId, userId) => {
-  const club = await Club.findById(clubId);
-
-  if (!club) return false;
-
-  return club.members.some((m) => m.user.toString() === userId.toString());
+const mongoose = require("mongoose");
+module.exports = async (clubId, userId) => {
+  if (!mongoose.isObjectIdOrHexString(clubId)) return false;
+  return Boolean(await Club.exists({ _id: clubId, isActive: true, status: "approved", "members.user": userId }));
 };
-
-module.exports = isClubMember;

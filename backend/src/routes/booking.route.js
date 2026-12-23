@@ -30,7 +30,7 @@ router.post("/", protectRoute, checkPermission("booking:create:own"), checkBooki
   try {
     const { resource, slots, purpose, setupRequirements, club, event } = req.body;
     const resourceDoc = await Resource.findById(resource);
-    if (!resourceDoc) return res.status(404).json({ message: "Resource not found" });
+    if (!resourceDoc || !resourceDoc.isActive || resourceDoc.maintenanceMode) return res.status(404).json({ message: "Resource not found" });
 
     if (slots && slots[0]) {
       const slot = slots[0];
@@ -288,6 +288,7 @@ router.put("/:bookingId/approve", protectRoute, async (req, res) => {
       return res.status(403).json({ message: "You cannot approve your own booking request" });
     }
 
+    if (booking.status !== "pending") return res.status(409).json({ message: "Booking is not pending" });
     booking.status = "approved";
     booking.approvedBy = req.user._id;
     booking.approvedAt = new Date();
@@ -346,6 +347,7 @@ router.put("/:bookingId/reject", protectRoute, async (req, res) => {
       return res.status(403).json({ message: "Only admins or the resource creator can reject bookings" });
     }
 
+    if (booking.status !== "pending") return res.status(409).json({ message: "Booking is not pending" });
     booking.status = "rejected";
     booking.rejectionReason = rejectionReason;
     await booking.save();
@@ -378,6 +380,7 @@ router.delete("/:bookingId", protectRoute, async (req, res) => {
         req.user.role !== "superAdmin" && req.user.userRole !== "admin") {
       return res.status(403).json({ message: "Forbidden" });
     }
+    if (!["pending", "approved"].includes(booking.status)) return res.status(409).json({ message: "Booking cannot be cancelled" });
     booking.status = "cancelled";
     await booking.save();
 
@@ -417,6 +420,8 @@ router.put("/:bookingId/complete", protectRoute, async (req, res) => {
     const { usageNotes, conditionNotes, actualStartTime, actualEndTime } = req.body;
     const booking = await Booking.findById(req.params.bookingId);
     if (!booking) return res.status(404).json({ message: "Booking not found" });
+    if (booking.bookedBy.toString() !== req.user._id.toString() && req.user.role !== "superAdmin" && req.user.userRole !== "admin") return res.status(403).json({ message: "Forbidden" });
+    if (booking.status !== "approved") return res.status(409).json({ message: "Booking is not approved" });
     booking.status = "completed";
     booking.usageNotes = usageNotes;
     booking.conditionNotes = conditionNotes;

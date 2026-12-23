@@ -1,10 +1,14 @@
 const Club = require("../models/club.model");
+const User = require("../models/user.model");
 
 // ✅ 1️⃣ Add Member (Admin + Moderator)
 exports.addMember = async (req, res) => {
   try {
     const { userId, role } = req.body;
     const club = req.club;
+    if (!["admin", "moderator", "member"].includes(role || "member")) return res.status(400).json({ message: "Invalid role" });
+    if (req.clubRole !== "admin" && role && role !== "member") return res.status(403).json({ message: "Only admins may assign elevated roles" });
+    if (!await User.exists({ _id: userId })) return res.status(404).json({ message: "User not found" });
 
     const alreadyMember = club.members.find(
       (m) => m.user.toString() === userId,
@@ -22,6 +26,7 @@ exports.addMember = async (req, res) => {
     });
 
     await club.save();
+    await User.updateOne({ _id: userId }, { $addToSet: { joinedClubs: club._id } });
 
     res.status(200).json({
       message: "Member added successfully",
@@ -45,6 +50,7 @@ exports.removeMember = async (req, res) => {
       });
     }
 
+    if (club.createdBy.toString() === userId || (req.clubRole !== "admin" && targetMember.role !== "member")) return res.status(403).json({ message: "Cannot remove this member" });
     // Prevent moderator from removing admin
     if (targetMember.role === "admin" && req.user._id.toString() !== userId) {
       return res.status(403).json({
@@ -55,6 +61,8 @@ exports.removeMember = async (req, res) => {
     club.members = club.members.filter((m) => m.user.toString() !== userId);
 
     await club.save();
+    await User.updateOne({ _id: userId }, { $pull: { joinedClubs: club._id } });
+    req.app.get("io")?.in(userId).socketsLeave("club_" + club._id);
 
     res.status(200).json({
       message: "Member removed successfully",
@@ -84,6 +92,7 @@ exports.updateRole = async (req, res) => {
       });
     }
 
+    if (club.createdBy.toString() === userId) return res.status(403).json({ message: "Cannot change owner role" });
     member.role = newRole;
 
     await club.save();
@@ -101,7 +110,7 @@ exports.getMembers = async (req, res) => {
   try {
     const club = await Club.findById(req.params.clubId).populate(
       "members.user",
-      "fullName email",
+      "fullName profilePic",
     );
 
     if (!club) {

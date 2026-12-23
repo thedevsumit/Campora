@@ -7,19 +7,21 @@ const checkClubRole = (allowedRoles) => {
 
     const club = await Club.findById(clubId);
 
-    if (!club) return res.status(404).json({ message: "Club not found" });
+    if (!club || !club.isActive) return res.status(404).json({ message: "Club not found" });
 
     const member = club.members.find(
       (m) => m.user.toString() === userId.toString(),
     );
 
-    if (!member || !allowedRoles.includes(member.role)) {
+    const role = req.user.role === "superAdmin" || club.createdBy.toString() === userId.toString() ? "admin" : member?.role;
+    if (!allowedRoles.includes(role)) {
       return res.status(403).json({
         message: "You do not have permission",
       });
     }
 
     req.club = club;
+    req.clubRole = role;
     next();
   };
 };

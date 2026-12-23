@@ -1,15 +1,27 @@
-const path = require("path");
 const Event = require("../models/event.model");
 const Club = require("../models/club.model");
 const Notification = require("../models/notification.model");
 const { uploadToCloudinary, uploadBufferToCloudinary } = require("../middleware/multer.middleware");
+
+const canManageClub = async (clubId, user, roles = ["admin", "moderator"]) => {
+  if (user.role === "superAdmin" || user.userRole === "admin") return true;
+  return Boolean(await Club.exists({ _id: clubId, isActive: true, $or: [{ createdBy: user._id }, { members: { $elemMatch: { user: user._id, role: { $in: roles } } } }] }));
+};
+const safeEvent = event => {
+  const obj = event.toObject();
+  obj.registeredCount = obj.registrations?.length || 0;
+  delete obj.registrations;
+  delete obj.budget;
+  return obj;
+};
+const pick = (obj, keys) => Object.fromEntries(keys.filter(k => obj[k] !== undefined).map(k => [k, obj[k]]));
 
 /* ================= CREATE EVENT (ORGANIZER) ================= */
 const createEvent = async (req, res) => {
   try {
     const { clubId } = req.params;
     const club = await Club.findById(clubId);
-    if (!club) return res.status(404).json({ message: "Club not found" });
+    if (!club || !club.isActive || club.status !== "approved") return res.status(404).json({ message: "Club not found" });
 
     // Check if user is the club creator (owner) - always allowed
     const isClubCreator = club.createdBy.toString() === req.user._id.toString();
@@ -40,7 +52,7 @@ const createEvent = async (req, res) => {
     }
 
     const event = await Event.create({
-      ...req.body,
+      ...pick(req.body, ["title", "description", "category", "date", "time", "venue", "isMultiDay", "startDate", "endDate", "maxParticipants", "minParticipants", "eventType", "registrationType", "maxTeamSize", "tags"]),
       club: clubId,
       leadClub: clubId,
       coverImage: coverImageUrl,
@@ -61,9 +73,9 @@ const getAllEvents = async (req, res) => {
     const { status, category, clubId } = req.query;
     const now = new Date();
     const baseFilter = { isActive: true };
-    baseFilter.status = status || "approved";
-    if (category) baseFilter.category = category;
-    if (clubId) baseFilter.club = clubId;
+    baseFilter.status = req.user.role === "superAdmin" || req.user.userRole === "admin" ? (typeof status === "string" ? status : "approved") : "approved";
+    if (typeof category === "string") baseFilter.category = category;
+    if (typeof clubId === "string") baseFilter.club = clubId;
 
     const events = await Event.find({
       ...baseFilter,
@@ -83,7 +95,7 @@ const getAllEvents = async (req, res) => {
         reg => reg.user?._id?.toString() === userId.toString()
       );
       return {
-        ...event.toObject(),
+        ...safeEvent(event),
         isRegistered,
       };
     });
@@ -102,39 +114,13 @@ const registerForEvent = async (req, res) => {
     const event = await Event.findById(eventId);
     if (!event) return res.status(404).json({ message: "Event not found" });
 
-    // Check if registration is open
-    if (event.registrationType === "closed") {
-      return res.status(400).json({ message: "Event is not open for registration" });
-    }
-
-    if (event.status !== "approved") {
-      return res.status(400).json({ message: "Event is not open for registration" });
-    }
-
-    // Check if user already registered
-    const existingRegistration = event.registrations.find(
-      (r) => r.user?.toString() === req.user._id.toString()
-    );
-    if (existingRegistration) {
-      return res.status(400).json({ message: "You are already registered for this event" });
-    }
-
-    // For group events, check max teams (maxParticipants = max teams)
-    // For solo events, check max participants (maxParticipants = max individuals)
-    const currentCount = event.registrations.length;
-    if (currentCount >= event.maxParticipants) {
-      return res.status(400).json({ message: "Event is full. You have been added to the waitlist." });
-    }
-
-    // Add registration
-    event.registrations.push({
-      user: req.user._id,
-      ...req.body,
-      registeredAt: new Date(),
-      status: "registered"
-    });
-
-    await event.save();
+    const result = await Event.updateOne({
+      _id: eventId, isActive: true, status: "approved", registrationType: { $ne: "closed" },
+      "registrations.user": { $ne: req.user._id },
+      $expr: { $lt: [{ $size: { $ifNull: ["$registrations", []] } }, "$maxParticipants"] },
+      $or: [{ endDate: { $gte: new Date() } }, { endDate: null, startDate: { $gte: new Date() } }]
+    }, { $push: { registrations: { ...pick(req.body, ["name", "phone", "year"]), user: req.user._id, email: req.user.email, registeredAt: new Date(), status: "registered" } } }, { runValidators: true });
+    if (!result.modifiedCount) return res.status(409).json({ message: "Event is full, closed, or you are already registered" });
     res.json({ message: "Registered successfully" });
   } catch (err) {
     console.error("registerForEvent:", err);
@@ -148,7 +134,7 @@ const getMyEvents = async (req, res) => {
     const events = await Event.find({ "registrations.user": req.user._id })
       .populate("club", "clubName clubIcon")
       .sort({ startDate: 1 });
-    res.json({ events });
+    res.json({ events: events.map(safeEvent) });
   } catch (err) {
     console.error("getMyEvents:", err);
     res.status(500).json({ message: "Failed to fetch events" });
@@ -161,6 +147,7 @@ const submitForApproval = async (req, res) => {
     const { eventId } = req.params;
     const event = await Event.findById(eventId);
     if (!event) return res.status(404).json({ message: "Event not found" });
+    if (!await canManageClub(event.club, req.user)) return res.status(403).json({ message: "Not authorized to manage this event" });
 
     event.status = "pending_approval";
     await event.save();
@@ -256,6 +243,7 @@ const completeEvent = async (req, res) => {
     const { eventId } = req.params;
     const event = await Event.findById(eventId);
     if (!event) return res.status(404).json({ message: "Event not found" });
+    if (!await canManageClub(event.club, req.user)) return res.status(403).json({ message: "Not authorized to manage this event" });
 
     event.status = "completed";
     await event.save();
@@ -273,8 +261,11 @@ const updateBudget = async (req, res) => {
     const { budget } = req.body;
     const event = await Event.findById(eventId);
     if (!event) return res.status(404).json({ message: "Event not found" });
+    if (!await canManageClub(event.club, req.user)) return res.status(403).json({ message: "Not authorized to manage this event" });
 
-    event.budget = { ...event.budget, ...budget };
+    if (!budget || typeof budget !== "object" || Array.isArray(budget)) return res.status(400).json({ message: "Invalid budget" });
+    const allowed = req.user.role === "superAdmin" || req.user.userRole === "admin" ? ["estimated", "approved", "spent", "currency", "lineItems"] : ["estimated", "spent", "currency"];
+    event.budget = { ...event.budget?.toObject?.(), ...pick(budget, allowed) };
     await event.save();
     res.json({ message: "Budget updated", event });
   } catch (err) {
@@ -290,7 +281,9 @@ const addCollaboratingClub = async (req, res) => {
     const { contribution } = req.body;
     const event = await Event.findById(eventId);
     if (!event) return res.status(404).json({ message: "Event not found" });
+    if (!await canManageClub(event.club, req.user)) return res.status(403).json({ message: "Not authorized to manage this event" });
 
+    if (!await Club.exists({ _id: clubId, isActive: true, status: "approved" })) return res.status(404).json({ message: "Club not found" });
     const alreadyInvited = event.collaboratingClubs.some(c => c.club.toString() === clubId);
     if (alreadyInvited) return res.status(400).json({ message: "Club already invited" });
 
@@ -324,6 +317,8 @@ const respondToCollaboration = async (req, res) => {
     const { status } = req.body;
     const event = await Event.findById(eventId);
     if (!event) return res.status(404).json({ message: "Event not found" });
+    if (!await canManageClub(clubId, req.user)) return res.status(403).json({ message: "Not authorized to manage this event" });
+    if (!["accepted", "declined"].includes(status)) return res.status(400).json({ message: "Invalid collaboration status" });
 
     const collaboration = event.collaboratingClubs.find(c => c.club.toString() === clubId);
     if (!collaboration) return res.status(404).json({ message: "Collaboration not found" });
@@ -349,7 +344,7 @@ const getCollaborativeEvents = async (req, res) => {
       .populate("club", "clubName clubIcon")
       .populate("collaboratingClubs.club", "clubName clubIcon")
       .sort({ startDate: 1 });
-    res.json({ events });
+    res.json({ events: events.map(safeEvent) });
   } catch (err) {
     console.error("getCollaborativeEvents:", err);
     res.status(500).json({ message: "Failed to fetch collaborative events" });
@@ -370,8 +365,7 @@ const withdrawFromEvent = async (req, res) => {
       return res.status(400).json({ message: "You are not registered for this event" });
     }
 
-    event.registrations.splice(registrationIndex, 1);
-    await event.save();
+    await Event.updateOne({ _id: eventId }, { $pull: { registrations: { user: req.user._id } } });
     res.json({ message: "Withdrawn from event successfully" });
   } catch (err) {
     console.error("withdrawFromEvent:", err);
@@ -433,7 +427,7 @@ const getClubEvents = async (req, res) => {
     const { clubId } = req.params;
     const now = new Date();
     const events = await Event.find({
-      club: clubId,
+      club: clubId, isActive: true, status: "approved",
       $or: [
         { endDate: { $gte: now } },
         { $and: [{ endDate: null }, { startDate: { $gte: now } }] },
@@ -441,7 +435,7 @@ const getClubEvents = async (req, res) => {
     })
       .populate("club", "clubName clubIcon")
       .sort({ createdAt: -1 });
-    res.json({ events });
+    res.json({ events: events.map(safeEvent) });
   } catch (err) {
     console.error("getClubEvents:", err);
     res.status(500).json({ message: "Failed to fetch club events" });
@@ -454,11 +448,11 @@ const getEventById = async (req, res) => {
     const event = await Event.findById(eventId)
       .populate("club", "clubName clubIcon")
       .populate("collaboratingClubs.club", "clubName clubIcon")
-      .populate("registrations.user", "fullName email profilePic")
       .populate("leadClub", "clubName clubIcon");
 
     if (!event) return res.status(404).json({ message: "Event not found" });
-    res.json({ event });
+    if ((!event.isActive || event.status !== "approved") && !await canManageClub(event.club?._id, req.user)) return res.status(404).json({ message: "Event not found" });
+    res.json({ event: safeEvent(event) });
   } catch (err) {
     console.error("getEventById:", err);
     res.status(500).json({ message: "Failed to fetch event" });

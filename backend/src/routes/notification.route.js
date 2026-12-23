@@ -7,7 +7,9 @@ const router = express.Router();
 // Get user's notifications
 router.get("/", protectRoute, async (req, res) => {
   try {
-    const { page = 1, limit = 20, unreadOnly } = req.query;
+    const { unreadOnly } = req.query;
+    const page = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
+    const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 20));
     const filter = { recipient: req.user._id };
     if (unreadOnly === "true") filter.isRead = false;
     const notifications = await Notification.find(filter)
@@ -93,22 +95,5 @@ router.delete("/:notifId", protectRoute, async (req, res) => {
   }
 });
 
-// Send notification (internal use)
-router.post("/send", async (req, res) => {
-  try {
-    const { recipient, sender, type, title, message, relatedClub, relatedEvent, relatedBooking, actionUrl, actionLabel } = req.body;
-    const notification = await Notification.create({
-      recipient, sender, type, title, message, relatedClub, relatedEvent, relatedBooking, actionUrl, actionLabel
-    });
-    const io = req.app.get("io");
-    if (io) {
-      io.to(recipient.toString()).emit("receiveNotification", notification);
-    }
-    return res.status(201).json({ message: "Notification sent", notification });
-  } catch (error) {
-    console.error("sendNotification error:", error);
-    return res.status(500).json({ message: "Server error" });
-  }
-});
-
+// Notifications are emitted by trusted server-side workflows only.
 module.exports = router;

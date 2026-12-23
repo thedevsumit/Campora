@@ -1,5 +1,3 @@
-const Role = require("../models/role.model");
-const Permission = require("../models/permission.model");
 
 const checkPermission = (permission) => {
   return async (req, res, next) => {
@@ -25,7 +23,7 @@ const checkPermission = (permission) => {
       if (userRole === "organizer") {
         const organizerPerms = [
           "event:create", "event:edit:own", "event:view",
-          "booking:create", "resource:view",
+          "booking:create", "booking:create:own", "resource:view",
           "club:join", "chat:access"
         ];
         if (!organizerPerms.includes(permission)) {
@@ -46,7 +44,7 @@ const checkPermission = (permission) => {
         return next();
       }
 
-      next();
+      return res.status(403).json({ message: "Unknown role" });
     } catch (error) {
       console.error("checkPermission error:", error);
       return res.status(500).json({ message: "Server error" });
@@ -78,7 +76,7 @@ const isOrganizer = async (req, res, next) => {
     }
     const userRole = req.user.userRole || "participant";
     const allowed = ["admin", "organizer", "superAdmin"];
-    if (!allowed.includes(userRole)) {
+    if (req.user.role !== "superAdmin" && !allowed.includes(userRole)) {
       return res.status(403).json({ message: "Organizer access required" });
     }
     next();

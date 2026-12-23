@@ -4,6 +4,7 @@ const { checkPermission, isAdmin } = require("../middleware/rbac.middleware");
 const Resource = require("../models/resource.model");
 const Booking = require("../models/booking.model");
 const { getScheduledResources, renderScheduledResources } = require("../lib/scheduler");
+const { createResourceLimiter } = require("../middleware/rateLimit.middleware");
 
 const router = express.Router();
 
@@ -26,7 +27,7 @@ router.get("/", protectRoute, checkPermission("resource:view"), async (req, res)
 });
 
 // Create resource - any user can create materials, only admins can create facilities
-router.post("/", protectRoute, async (req, res) => {
+router.post("/", protectRoute, createResourceLimiter, async (req, res) => {
   try {
     const { type } = req.body;
     const facilityTypes = ["room", "hall", "lab", "equipment", "vehicle"];
@@ -43,7 +44,10 @@ router.post("/", protectRoute, async (req, res) => {
       req.body.createdBy = req.user._id;
     }
 
-    const resource = await Resource.create(req.body);
+    const keys = ["name", "type", "code", "location", "capacity", "specifications", "availableDays", "availableStartTime", "availableEndTime", "availableFrom", "availableTo", "requiresApproval", "maxBookingHours", "advanceBookingDays", "cooldownHours", "images", "amenities", "author", "publisher", "isbn"];
+    const fields = Object.fromEntries(keys.filter(k => req.body[k] !== undefined).map(k => [k, req.body[k]]));
+    if (!facilityTypes.includes(type)) fields.createdBy = req.user._id;
+    const resource = await Resource.create(fields);
     await resource.populate("createdBy", "fullName email");
     return res.status(201).json({ message: "Resource created", resource });
   } catch (error) {
@@ -69,7 +73,7 @@ router.get("/:resourceId", protectRoute, checkPermission("resource:view"), async
 // Update resource
 router.put("/:resourceId", protectRoute, isAdmin, async (req, res) => {
   try {
-    const resource = await Resource.findByIdAndUpdate(req.params.resourceId, req.body, { new: true });
+    const resource = await Resource.findByIdAndUpdate(req.params.resourceId, req.body, { new: true, runValidators: true });
     if (!resource) return res.status(404).json({ message: "Resource not found" });
     return res.status(200).json({ message: "Resource updated", resource });
   } catch (error) {

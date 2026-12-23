@@ -121,9 +121,9 @@ io.use(async (socket, next) => {
   try {
     const entry = (socket.handshake.headers.cookie || "")
       .split(";").map(value => value.trim()).find(value => value.startsWith("token="));
-    const token = entry ? decodeURIComponent(entry.slice(6)) : socket.handshake.auth?.token;
+    const token = socket.handshake.auth?.token || (entry ? decodeURIComponent(entry.slice(6)) : null);
     if (!token || !process.env.JWT_SECRET) return next(new Error("Unauthorized"));
-    const { userId } = jwt.verify(token, process.env.JWT_SECRET);
+    const { userId } = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
     const user = await User.findById(userId).select("_id");
     if (!user) return next(new Error("Unauthorized"));
     socket.data.userId = user._id.toString();
@@ -139,7 +139,7 @@ io.on("connection", (socket) => {
   socket.join("notifications_" + userId);
   if (!onlineUsers.has(userId)) onlineUsers.set(userId, new Set());
   onlineUsers.get(userId).add(socket.id);
-  io.emit("userStatus", { userId, status: "online" });
+  if (onlineUsers.get(userId).size === 1) io.emit("userStatus", { userId, status: "online" });
 
   socket.on("joinClub", async (clubId) => {
     try {
@@ -149,7 +149,8 @@ io.on("connection", (socket) => {
   socket.on("leaveClub", (clubId) => { socket.leave("club_" + clubId); });
 
   socket.on("disconnect", () => {
-    for (const [userId, sockets] of onlineUsers.entries()) {
+    const sockets = onlineUsers.get(userId);
+    if (sockets) {
       sockets.delete(socket.id);
       if (sockets.size === 0) {
         onlineUsers.delete(userId);

@@ -263,7 +263,7 @@ export default function ClubAdminEventsManager({ clubId, canCreateEvents = true 
                 <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
                   <span className="flex items-center gap-1.5 text-sm text-slate-500">
                     <Users className="w-4 h-4" />
-                    {event.registrations?.length || 0}/{event.maxParticipants} registered
+                    {event.registeredCount ?? event.registrations?.length ?? 0}/{event.maxParticipants} registered
                   </span>
                   <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button
