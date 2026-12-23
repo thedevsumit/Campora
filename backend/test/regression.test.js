@@ -87,3 +87,10 @@ test("60 concurrent authenticated WebSockets, targeted delivery and rejected spo
     console.log(JSON.stringify({syntheticConcurrentSockets:60,authorizedDeliveries:59,unauthorizedDeliveries:0,elapsedMs:Math.round(performance.now()-started),identityStore:"mocked"}));
   } finally {sockets.forEach(socket=>socket.close());}
 });
+test("announcement audiences cannot expose member-only or expired updates", () => {
+  const {canViewAnnouncement}=require("../src/lib/clubVisibility");
+  const club={createdBy:user._id,members:[{user:user._id}],followers:[another._id]};
+  assert.equal(canViewAnnouncement(club,{audience:"members"},another),false);
+  assert.equal(canViewAnnouncement(club,{audience:"followers"},another),true);
+  assert.equal(canViewAnnouncement(club,{audience:"all",expiresAt:new Date(Date.now()-1000)},user),false);
+});

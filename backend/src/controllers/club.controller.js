@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
-const path = require("path");
+const Event = require("../models/event.model");
+const { canViewAnnouncement } = require("../lib/clubVisibility");
 const Club = require("../models/club.model");
 const User = require("../models/user.model");
 const JoinRequest = require("../models/joinRequest.model");
@@ -38,6 +39,7 @@ const createClub = async (req, res) => {
       members: [{ user: req.user._id, role: "admin" }],
     });
 
+    await User.updateOne({ _id: req.user._id }, { $addToSet: { joinedClubs: club._id } });
     return res.status(201).json({
       message: "Club created successfully",
       club,
@@ -86,7 +88,10 @@ const getClubById = async (req, res) => {
       return res.status(404).json({ message: "Club not found" });
     }
 
-    return res.status(200).json({ club });
+    if (club.status !== "approved" && club.createdBy?._id?.toString() !== req.user._id.toString() && req.user.role !== "superAdmin") return res.status(404).json({ message: "Club not found" });
+    const visible = club.toObject();
+    visible.announcements = visible.announcements.filter(ann => canViewAnnouncement(visible, ann, req.user));
+    return res.status(200).json({ club: visible });
   } catch (err) {
     console.error("getClubById error:", err);
     return res.status(500).json({ message: "Server error" });
@@ -173,7 +178,7 @@ const joinClub = async (req, res) => {
     const userId = req.user._id;
 
     const club = await Club.findById(clubId);
-    if (!club) {
+    if (!club || !club.isActive || club.status !== "approved") {
       return res.status(404).json({ message: "Club not found" });
     }
 
@@ -460,10 +465,8 @@ const getFollowedClubs = async (req, res) => {
 ========================= */
 const getAttendedEvents = async (req, res) => {
   try {
-    // Later you will populate from Event model
-    return res.status(200).json({
-      events: [],
-    });
+    const events = await Event.find({ registrations: { $elemMatch: { user: req.user._id, attended: true } } }).select("title description date startDate endDate coverImage club venue status").populate("club", "clubName clubIcon").sort({ startDate: -1 });
+    return res.status(200).json({ events });
   } catch (err) {
     console.error("getAttendedEvents error:", err);
     return res.status(500).json({ message: "Failed to fetch events" });
@@ -601,7 +604,7 @@ const createAnnouncement = async (req, res) => {
   try {
     const { title, message, image, audience, duration } = req.body;
 
-    if (!title || !message)
+    if (typeof title !== "string" || typeof message !== "string" || !title.trim() || !message.trim() || !["members","followers","all"].includes(audience || "members"))
       return res.status(400).json({ message: "Title & message required" });
 
     // duration in minutes
@@ -648,7 +651,7 @@ const createAnnouncement = async (req, res) => {
 
 const getAnnouncements = async (req, res) => {
   try {
-    res.json({ announcements: req.club.announcements });
+    res.json({ announcements: req.club.announcements.filter(ann => canViewAnnouncement(req.club, ann, req.user)) });
   } catch (err) {
     res.status(500).json({ message: "Failed to fetch announcements" });
   }

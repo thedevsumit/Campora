@@ -1,6 +1,7 @@
 const bcrpyt = require("bcryptjs");
 const generateToken = require("../lib/utils");
 const User = require("../models/user.model");
+const UserProfile = require("../models/userProfile.model");
 const Otp = require("../models/otp.model");
 const sendOtpMail = require("../lib/sendMail");
 const { randomInt, createHmac } = require("node:crypto");
@@ -183,7 +184,13 @@ const getUserProfile = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    return res.status(200).json({ user });
+    const settings = await UserProfile.findOne({ user: userId }).lean();
+    const self = req.user._id.toString() === userId;
+    if (settings?.profileVisibility === "internal" && !self && req.user.role !== "superAdmin" && req.user.userRole !== "admin") return res.status(403).json({ message: "Profile is private" });
+    const visible = user.toObject();
+    if (!self && settings?.showEmail === false) delete visible.email;
+    if (!self && settings?.showDepartment === false) delete visible.dept;
+    return res.status(200).json({ user: visible });
   } catch (err) {
     console.error("getUserProfile error:", err);
     return res.status(500).json({ message: "Server error" });

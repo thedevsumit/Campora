@@ -37,3 +37,4 @@
 - Removed unused init/npx packages. Regenerated both lockfiles.
 - Before updates, npm audit reported 24 backend and 18 frontend production dependency findings. After updates, `npm audit --omit=dev` reported **0** findings for each package tree.
 - Backend regression tests and frontend build passed again after dependency updates. Initial route bundle is approximately 452 kB minified (140 kB gzip), versus 957 kB (256 kB gzip) before route splitting/dependency changes. These are build sizes rather than measured end-user load times.
+- Added audience-aware announcement filtering, real attended-event profile queries, club creator membership synchronization, and privacy filtering for direct profiles. Added an audience regression test.

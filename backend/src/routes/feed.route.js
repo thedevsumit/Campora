@@ -2,6 +2,7 @@ const express = require("express");
 const protectRoute = require("../middleware/auth.middleware");
 const Club = require("../models/club.model");
 const Event = require("../models/event.model");
+const { canViewAnnouncement } = require("../lib/clubVisibility");
 
 const router = express.Router();
 
@@ -46,8 +47,8 @@ router.get("/", protectRoute, async (req, res) => {
       .limit(20);
 
     // Get latest announcements from these clubs
-    const clubs = await Club.find({ _id: { $in: myClubIds }, isActive: true })
-      .select("clubName clubIcon announcements")
+    const clubs = await Club.find({ _id: { $in: myClubIds }, isActive: true, status: "approved" })
+      .select("clubName clubIcon announcements members followers createdBy")
       .sort({ updatedAt: -1 });
 
     const feed = [];
@@ -71,7 +72,7 @@ router.get("/", protectRoute, async (req, res) => {
     // Add announcements to feed
     clubs.forEach(club => {
       if (club.announcements && club.announcements.length > 0) {
-        club.announcements.slice(0, 3).forEach(ann => {
+        club.announcements.filter(ann => canViewAnnouncement(club, ann, req.user)).slice(0, 3).forEach(ann => {
           feed.push({
             _id: `${club._id}_${ann._id}`,
             type: "announcement",

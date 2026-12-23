@@ -63,7 +63,7 @@ router.get("/:userId", protectRoute, async (req, res) => {
     if (!user) return res.status(404).json({ message: "User not found" });
     const profile = await UserProfile.findOne({ user: req.params.userId });
     if (profile && profile.profileVisibility === "internal") {
-      if (req.user.role !== "superAdmin" && req.user.userRole !== "admin") {
+      if (req.user._id.toString() !== req.params.userId && req.user.role !== "superAdmin" && req.user.userRole !== "admin") {
         return res.status(403).json({ message: "Profile is private" });
       }
     }
@@ -73,7 +73,7 @@ router.get("/:userId", protectRoute, async (req, res) => {
       dept: profile?.showDepartment !== false ? user.dept : undefined,
       email: profile?.showEmail !== false ? user.email : undefined,
       phone: profile?.showPhone ? profile.phone : undefined,
-      department: profile?.department,
+      department: profile?.showDepartment !== false ? profile?.department : undefined,
       year: profile?.year,
       linkedIn: profile?.linkedIn,
       twitter: profile?.twitter,
@@ -108,9 +108,11 @@ router.put("/me/head-roles", protectRoute, async (req, res) => {
 router.get("/search/query", protectRoute, async (req, res) => {
   try {
     const { q } = req.query;
+    if (typeof q !== "string" || !q.trim()) return res.json({ users: [] });
+    const escaped = q.slice(0,100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const users = await User.find({
-      fullName: { $regex: q, $options: "i" }
-    }).select("-password").limit(20);
+      fullName: { $regex: escaped, $options: "i" }
+    }).select("fullName profilePic").limit(20);
     return res.status(200).json({ users });
   } catch (error) {
     console.error("searchProfiles error:", error);
