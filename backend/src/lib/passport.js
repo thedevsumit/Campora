@@ -1,5 +1,7 @@
 const GoogleStrategy = require("passport-google-oauth20").Strategy;
 const User = require("../models/user.model");
+const { randomBytes } = require("node:crypto");
+const bcrypt = require("bcryptjs");
 
 const isProd = process.env.NODE_ENV === "production";
 const GOOGLE_CALLBACK_URL = isProd
@@ -7,6 +9,7 @@ const GOOGLE_CALLBACK_URL = isProd
   : process.env.GOOGLE_CALLBACK_URL_DEVELOPMENT;
 
 const initializePassport = (passport) => {
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET || !GOOGLE_CALLBACK_URL) return false;
   passport.use(
     "google",
     new GoogleStrategy(
@@ -18,20 +21,20 @@ const initializePassport = (passport) => {
       },
       async (accessToken, refreshToken, profile, done) => {
         try {
-          const email = profile.emails && profile.emails[0] && profile.emails[0].value;
-          if (!email) return done(new Error("No email found in Google profile"), null);
+          const email = profile.emails?.[0]?.value?.toLowerCase();
+          if (!email || !(profile._json?.email_verified === true || profile.emails?.[0]?.verified === true)) return done(new Error("Verified Google email required"), null);
 
-          let user = await User.findOne({ email });
+          let user = await User.findOne({ googleId: profile.id });
           if (user) {
-            if (!user.googleId) { user.googleId = profile.id; await user.save(); }
             return done(null, user);
           }
 
+          if (await User.exists({ email })) return done(new Error("Use your existing sign-in method"), null);
           user = await User.create({
             fullName: profile.displayName,
             email,
             googleId: profile.id,
-            password: `google_${profile.id}_${Date.now()}`,
+            password: await bcrypt.hash(randomBytes(32).toString("hex"), 10),
             profilePic: (profile.photos && profile.photos[0]) ? profile.photos[0].value : "",
             dept: "",
             year: "",
@@ -51,6 +54,7 @@ const initializePassport = (passport) => {
       done(null, user);
     } catch (err) { done(err, null); }
   });
+  return true;
 };
 
 module.exports = { initializePassport };

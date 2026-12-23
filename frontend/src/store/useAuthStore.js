@@ -7,19 +7,6 @@ import playBellSound from "../lib/notificationSound";
 
 const TOKEN_KEY = "campora_token";
 
-// Helper to get token from URL (OAuth flow)
-const getTokenFromUrl = () => {
-  const params = new URLSearchParams(window.location.search);
-  const urlToken = params.get("token");
-  if (urlToken) {
-    localStorage.setItem(TOKEN_KEY, urlToken);
-    // Clean URL
-    window.history.replaceState({}, document.title, window.location.pathname);
-    return urlToken;
-  }
-  return null;
-};
-
 export const userAuthStore = create((set, get) => ({
   authUser: null,
   isSigningUp: false,
@@ -33,21 +20,13 @@ export const userAuthStore = create((set, get) => ({
     if (!authUser?._id) return;
 
     if (socket.connected) {
-      socket.emit("join", authUser._id);
-      socket.emit("joinNotifications", authUser._id);
       return;
     }
 
-    // Remove all event listeners to prevent duplicates
-    socket.removeAllListeners();
+    // Replace only listeners owned by this store.
+    for (const event of ["receiveNotification", "receiveMessage", "newChatRequest", "chatRequestAccepted", "chatRequestRejected"]) socket.off(event);
 
     socket.connect();
-
-    socket.on("connect", () => {
-      socket.emit("join", authUser._id);
-      socket.emit("joinNotifications", authUser._id);
-      console.log("🟢 Socket reconnected & joined:", authUser._id);
-    });
 
     socket.on("receiveNotification", (notification) => {
       // Only add notification if the bell dropdown is NOT currently open
@@ -103,19 +82,13 @@ export const userAuthStore = create((set, get) => ({
   },
 
   disconnectSocket: () => {
-    if (socket.connected) {
-      socket.disconnect();
-      console.log("🔴 Socket disconnected");
-    }
+    socket.disconnect();
   },
 
   /* ================= AUTH ================= */
   checkAuth: async () => {
     set({ isCheckingAuth: true });
     try {
-      // Check URL first (OAuth flow) and store if present
-      getTokenFromUrl();
-
       // Set Authorization header from localStorage as default for all requests
       const storedToken = localStorage.getItem(TOKEN_KEY);
       if (storedToken) {
@@ -126,8 +99,10 @@ export const userAuthStore = create((set, get) => ({
       set({ authUser: resp.data });
       get().connectSocket();
     } catch (error) {
-      // If cookie auth fails and no localStorage token, clear
-      if (!localStorage.getItem(TOKEN_KEY)) {
+      if (error.response?.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        delete axiosInstance.defaults.headers.common.Authorization;
+        get().disconnectSocket();
         set({ authUser: null });
       }
     } finally {
@@ -167,9 +142,11 @@ export const userAuthStore = create((set, get) => ({
       set({ authUser: userData });
       toast.success("Account created successfully!");
       get().connectSocket();
+      return true;
     } catch (error) {
       const msg = error.response?.data?.msg || "Signup failed";
       toast.error(msg);
+      return false;
     } finally {
       set({ isSigningUp: false });
     }

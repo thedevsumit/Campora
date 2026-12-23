@@ -1,5 +1,5 @@
+require("dotenv").config();
 const express = require("express");
-const dotenv = require("dotenv");
 const connectDB = require("./lib/db");
 const { authRoutes } = require("./routes/auth.route");
 const clubRoutes = require("./routes/club.route");
@@ -31,7 +31,6 @@ const adminRouter = require("./routes/admin.route");
 const clubManageRoutes = require("./routes/club.manage.routes");
 const { scheduleMidnightRender } = require("./lib/scheduler");
 
-dotenv.config();
 
 // Check online status for given user IDs
 
@@ -41,26 +40,32 @@ const FRONTEND_URL = isProd
   ? (process.env.FRONTEND_URL_PRODUCTION || "https://campora-8kb0.onrender.com")
   : "http://localhost:5173";
 
+const allowedOrigins = isProd ? [FRONTEND_URL] : ["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174"];
 const app = express();
 app.set("trust proxy", 1);
 app.use(cookieParser());
 app.use(
   cors({
-    origin: isProd
-      ? FRONTEND_URL
-      : ["http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174"],
+    origin: allowedOrigins,
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && req.headers.origin && !allowedOrigins.includes(req.headers.origin)) {
+    return res.status(403).json({ message: "Origin not allowed" });
+  }
+  next();
+});
 
 initializePassport(passport);
 app.use(passport.initialize());
 app.post("/api/users/online-status", protectRoute, (req, res) => {
   const { userIds } = req.body;
-  if (!Array.isArray(userIds))
+  if (!Array.isArray(userIds) || userIds.length > 100 || userIds.some(id => typeof id !== "string"))
     return res.status(400).json({ message: "userIds array required" });
   const result = userIds.map((id) => ({
     userId: id,
@@ -88,15 +93,22 @@ app.use("/api/feed", require("./routes/feed.route"));
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  res.status(500).json({ message: err.message || "Internal server error" });
+  if (res.headersSent) return next(err);
+  const status = err.status >= 400 && err.status < 500 ? err.status : err.name === "CastError" || err.name === "ValidationError" || err.name === "MulterError" ? 400 : 500;
+  res.status(status).json({ message: status === 500 ? "Internal server error" : "Invalid request" });
 });
 
 app.get("/", (req, res) => { res.send({ msg: "Server is Live!" }); });
+app.get("/api/health", (req, res) => {
+  const ready = require("mongoose").connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "unavailable" });
+});
 
 const server = http.createServer(app);
 const io = new Server(server, {
+  allowRequest: (req, callback) => callback(null, !req.headers.origin || allowedOrigins.includes(req.headers.origin)),
   cors: {
-    origin: isProd ? FRONTEND_URL : ["http://localhost:5173", "http://127.0.0.1:5173"],
+    origin: allowedOrigins,
     methods: ["GET", "POST"],
     credentials: true,
   },
@@ -149,7 +161,10 @@ io.on("connection", (socket) => {
 
 app.set("io", io);
 
-server.listen(process.env.PORT, "0.0.0.0", () => {
-  connectDB();
-  scheduleMidnightRender(null);
-});
+async function start() {
+  if (!process.env.JWT_SECRET || !process.env.MONGO_DB) throw new Error("JWT_SECRET and MONGO_DB are required");
+  await connectDB();
+  server.listen(process.env.PORT || 5000, "0.0.0.0", () => scheduleMidnightRender(io));
+}
+if (require.main === module) start().catch(err => { console.error("Startup failed:", err.message); process.exitCode = 1; });
+module.exports = { app, server, io, onlineUsers, start };

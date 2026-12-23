@@ -2,114 +2,66 @@ const bcrpyt = require("bcryptjs");
 const generateToken = require("../lib/utils");
 const User = require("../models/user.model");
 const Otp = require("../models/otp.model");
+const sendOtpMail = require("../lib/sendMail");
+const { randomInt, createHmac } = require("node:crypto");
+const normalizeEmail = value => typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? value.trim().toLowerCase() : null;
+const validPassword = value => typeof value === "string" && value.length >= 8 && Buffer.byteLength(value) <= 72;
+const otpHash = (email, otp, purpose) => createHmac("sha256", process.env.JWT_SECRET).update(JSON.stringify([email, otp, purpose])).digest("hex");
+
+async function issueOtp(email, purpose) {
+  const otp = String(randomInt(100000, 1000000));
+  const digest = otpHash(email, otp, purpose);
+  await Otp.deleteMany({ email, purpose });
+  await Otp.create({ email, otp: digest, purpose, expiresAt: new Date(Date.now() + 300000) });
+  try { await sendOtpMail(email, otp, purpose); }
+  catch (err) { await Otp.deleteOne({ email, purpose, otp: digest }); throw err; }
+}
 
 const sendOtp = async (req, res) => {
+  const email = normalizeEmail(req.body.email);
+  if (!email) return res.status(400).json({ message: "Valid email required" });
   try {
-    const { email } = req.body;
-
-    if (!email) return res.status(400).json({ message: "Email required" });
-
-    const userExists = await User.findOne({ email });
-    if (userExists)
-      return res.status(400).json({ message: "User already exists" });
-
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-
-    await Otp.deleteMany({ email });
-
-    await Otp.create({ email, otp, expiresAt });
-
-    return res.status(200).json({ message: "OTP sent successfully" });
-  } catch (err) {
-    return res
-      .status(500)
-      .json({ message: "OTP sending failed", error: err.message });
-  }
+    if (await User.exists({ email })) return res.status(409).json({ message: "User already exists" });
+    await issueOtp(email, "verify");
+    res.json({ message: "OTP sent successfully" });
+  } catch { res.status(503).json({ message: "Unable to send verification code" }); }
 };
 
 const forgotPassword = async (req, res) => {
+  const email = normalizeEmail(req.body.email);
+  if (!email) return res.status(400).json({ message: "Valid email required" });
   try {
-    const { email } = req.body;
-
-    if (!email) return res.status(400).json({ message: "Email required" });
-
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(404).json({ message: "No account found with this email" });
-    }
-
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-
-    await Otp.deleteMany({ email });
-
-    await Otp.create({ email, otp, expiresAt });
-
-    await sendOtpMail(email, otp, "reset");
-
-    return res.status(200).json({ message: "OTP sent successfully" });
-  } catch (err) {
-    return res
-      .status(500)
-      .json({ message: "Failed to send OTP", error: err.message });
-  }
+    if (await User.exists({ email })) await issueOtp(email, "reset");
+    res.json({ message: "If an account exists, a reset code has been sent" });
+  } catch { res.status(503).json({ message: "Unable to send reset code" }); }
 };
 
 const resetPassword = async (req, res) => {
+  const email = normalizeEmail(req.body.email);
+  const { otp, newPassword } = req.body;
+  if (!email || typeof otp !== "string" || !/^\d{6}$/.test(otp) || !validPassword(newPassword)) return res.status(400).json({ message: "Valid email, six-digit OTP and password (8–72 bytes) required" });
   try {
-    const { email, otp, newPassword } = req.body;
-
-    if (!email || !otp || !newPassword) {
-      return res.status(400).json({ message: "Email, OTP, and new password are required" });
-    }
-
-    if (newPassword.length < 6) {
-      return res.status(400).json({ message: "Password must be at least 6 characters" });
-    }
-
-    const otpData = await Otp.findOne({ email });
-
-    if (!otpData) {
-      return res.status(400).json({ message: "OTP not found or expired" });
-    }
-
-    if (otpData.expiresAt < new Date()) {
-      await Otp.deleteMany({ email });
-      return res.status(400).json({ message: "OTP expired, please request a new one" });
-    }
-
-    if (otpData.otp !== otp) {
-      return res.status(400).json({ message: "Invalid OTP" });
-    }
-
-    const salt = await bcrpyt.genSalt(10);
-    const hashPass = await bcrpyt.hash(newPassword, salt);
-
-    await User.findOneAndUpdate({ email }, { password: hashPass });
-
-    await Otp.deleteMany({ email });
-
-    return res.status(200).json({ message: "Password reset successfully" });
-  } catch (err) {
-    return res
-      .status(500)
-      .json({ message: "Failed to reset password", error: err.message });
-  }
+    const token = await Otp.findOneAndDelete({ email, purpose: "reset", otp: otpHash(email, otp, "reset"), expiresAt: { $gt: new Date() } });
+    if (!token) return res.status(400).json({ message: "Invalid or expired OTP" });
+    const password = await bcrpyt.hash(newPassword, 10);
+    await User.updateOne({ email }, { password });
+    return res.json({ message: "Password reset successfully" });
+  } catch { res.status(500).json({ message: "Failed to reset password" }); }
 };
 const signup = async (req, res) => {
-  const { fullName, password, email, profilePic, dept, year } = req.body;
+  const { fullName, password, dept, year } = req.body;
+  const email = normalizeEmail(req.body.email);
 
   try {
-    if (!fullName || !password || !email || !dept || !year) {
+    if (![fullName, dept, year].every(v => typeof v === "string" && v.trim()) || !email) {
       return res.status(400).json({
         msg: "All fields are not filled",
       });
     }
 
-    if (password.length < 6) {
+    if (!validPassword(password)) {
       return res.status(400).json({
-        msg: "Password must be at least 6 characters",
+        msg: "Password must be 8–72 bytes",
       });
     }
 
@@ -126,14 +78,13 @@ const signup = async (req, res) => {
     const newUser = new User({
       fullName,
       email,
-      profilePic,
       password: hashPass,
       dept,
       year,
     });
 
-    const token = generateToken(newUser._id, res);
     await newUser.save();
+    const token = generateToken(newUser._id, res);
 
     return res.status(201).json({
       _id: newUser._id,
@@ -154,23 +105,24 @@ const signup = async (req, res) => {
   }
 };
 const login = async (req, res) => {
-  const { email, password } = req.body;
+  const email = normalizeEmail(req.body.email);
+  const { password } = req.body;
   try {
-    if (!email || !password) {
+    if (!email || typeof password !== "string" || Buffer.byteLength(password) > 72) {
       return res.status(400).json({
         msg: "Fill all the fields first",
       });
     }
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).select("+password");
     if (!user) {
-      return res.status(400).json({
-        msg: "User dont exists with this email",
+      return res.status(401).json({
+        msg: "Invalid email or password",
       });
     }
     const isPassCorrect = await bcrpyt.compare(password, user.password);
     if (!isPassCorrect) {
-      return res.status(400).json({
-        msg: "Invalid password",
+      return res.status(401).json({
+        msg: "Invalid email or password",
       });
     }
     const token = generateToken(user._id, res);
@@ -195,12 +147,7 @@ const login = async (req, res) => {
 
 const logout = (req, res) => {
   try {
-    res.cookie("token", "", {
-      maxAge: 0,
-      httpOnly: true,
-      sameSite: "none",
-      secure: true,
-    });
+    res.clearCookie("token", generateToken.cookieOptions());
     res.status(200).json({
       msg: "Successfully logged out",
     });
@@ -250,10 +197,11 @@ const getBrowseUsers = async (req, res) => {
 
     const filter = { _id: { $ne: currentUserId } };
 
-    if (search && search.trim()) {
+    if (typeof search === "string" && search.trim()) {
+      const escaped = search.slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       filter.$or = [
-        { fullName: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
+        { fullName: { $regex: escaped, $options: "i" } },
+        { email: { $regex: escaped, $options: "i" } },
       ];
     }
 

@@ -20,8 +20,8 @@ export default function SignUpPage() {
 
   const handleSubmit = async (e) => {
     e?.preventDefault?.();
-    await signupAuth({ ...formData, dept, year });
-    navigate("/");
+    if (!agreedToPolicy) return;
+    if (await signupAuth({ ...formData, dept, year })) navigate("/");
   };
 
   const handleGoogleLogin = () => {
@@ -153,6 +153,7 @@ export default function SignUpPage() {
             <Button
               onClick={handleSubmit}
               isLoading={isSigningUp}
+              disabled={!agreedToPolicy}
               className="w-full"
               size="xl"
             >
