@@ -45,3 +45,6 @@
 
 - Added a verifier-bound, two-minute single-use Google OAuth exchange, provider discovery, and unit/MongoDB race checks. No JWT appears in a URL; invalid, expired and replayed codes are rejected.
 - Added a deployment-only read-only production verification command for aggregate user/club counts, SMTP authentication, Cloudinary ping and Google configuration status. Actual adoption and successful provider transactions must be verified against the authorized live deployment, never synthetic fixtures.
+- Resolved frontend lint issues and warnings through JSX-aware unused-import detection, static components, abortable loads, derived state, and corrected hook lifecycle. Added frontend lint and tests as CI gates.
+- Implemented Google OAuth provider discovery and browser-verifier-bound callback exchange on login/signup; added five tests for redirect, RFC S256 challenge, callback cleanup, and malformed values.
+- Notification history now reads the page and exact count in parallel and returns lean read-only documents; expanded the HTTP benchmark to compare original serial handler (without the new index), indexed serial handler, and optimized indexed handler using identical payloads and balanced order.

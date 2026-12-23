@@ -37,12 +37,12 @@ authRoutes.get("/google/callback", (req, res, next) => {
     return res.status(400).json({ message: "Invalid OAuth state" });
   }
   passport.authenticate("google", { session: false }, async (err, user) => {
-    if (err || !user) return res.redirect(`${FRONTEND_URL}/login?error=oauth_failed`);
+    if (err || !user) return res.redirect(`${FRONTEND_URL}/login#oauth_error=denied`);
     try {
       const code = await issueCode(user._id, challenge);
       res.set("Cache-Control", "no-store");
       return res.redirect(`${FRONTEND_URL}/home#oauth_code=${code}`);
-    } catch { return res.redirect(`${FRONTEND_URL}/login?error=oauth_failed`); }
+    } catch { return res.redirect(`${FRONTEND_URL}/login#oauth_error=denied`); }
   })(req, res, next);
 });
 
