@@ -48,3 +48,16 @@ The 30,000-document notification query benchmark reported:
 - Observed query latency reduction: 85.36% (20 measured trials per variant).
 
 These are the actual controlled CI results, not production traffic or whole-application latency. A second HTTP-level benchmark toggles only the new notification index and uses the same authenticated API route, retaining the existing indexes. Its output reports 30 requests per condition, raw measurements and the observed improvement. Use the latest CI logs for results rather than assuming a predetermined percentage.
+
+## HTTP benchmark and full verification (2026-12-23)
+
+[GitHub Actions run 51315922529](https://github.com/thedevsumit/Campora/actions/runs/51315922529) passed 9/9 tests, zero skips, and the frontend production build. It also produced a more direct endpoint-level measurement:
+
+| Workload | Baseline mean | Optimized mean | Observed reduction |
+| --- | ---: | ---: | ---: |
+| Authenticated GET notification history, 50,000 synthetic records, 10,000 for the target account; 30 requests per variant | 11.98 ms | 9.49 ms | 20.78% |
+| MongoDB notification-history query, 30,000 synthetic records; 20 trials per variant | 27.68 ms | 2.72 ms | 90.16% |
+
+The HTTP benchmark hides only the newly introduced recipient/creation-time compound index for the baseline. All other indexes, data, application code, token checks and response shape remain identical. It alternates warm-up and measured runs. The direct-query benchmark compares a collection scan with the compound-index plan. Raw trials are stored in the run's logs and evidence artifact. Measurements fluctuate across machines and runs.
+
+An evidence-backed résumé phrasing is: **Implemented JWT-based four-tier platform RBAC and club-scoped roles; verified 60 concurrent Socket.IO clients with 300 synthetic users and 10 clubs. Added MongoDB compound indexes; notification-history endpoint latency fell 20.8% in a controlled 60-request benchmark.** Keep any actual real-user adoption claim separate and only retain it when production aggregates substantiate it. A blanket historical 30% API reduction is not established by these results.
